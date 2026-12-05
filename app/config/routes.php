@@ -4,7 +4,7 @@ use App\Controller\HomeController;
 use App\Controller\AuthController;
 use App\Controller\UtilisateurController;
 use App\Controller\TicketController;
-use App\Controller\NavigationController;
+
 
 use App\Middleware\SecurityHeadersMiddleware;
 use App\Middleware\SessionMiddleware;
@@ -70,8 +70,7 @@ $router->group('', function (Router $router) {
 
         $router->post('/logout', [AuthController::class, 'logout']);
 
-        $router->get('/tickets', [NavigationController::class, 'tickets']);
-
+        $router->get('/tickets', [TicketController::class, 'index']);
         $router->get('/tickets/@id:[0-9]+', [
             TicketController::class, 'show'
         ]);

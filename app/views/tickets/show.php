@@ -4,6 +4,8 @@
 
 <p><?= htmlspecialchars($ticket['description']) ?></p>
 
-<a href="/tickets">Retour à la liste des tickets</a>
+<a href="<?= htmlspecialchars($urlRetour) ?>">
+    Retour à la liste des tickets
+</a>
 
 <?php require __DIR__ . '/../layouts/footer.php'; ?>

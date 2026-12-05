@@ -18,6 +18,135 @@ class TicketController
         private Role $role
     ) {}
 
+    private function get(string $nom, string $defaut = ''): string
+    {
+        $valeur = $_GET[$nom] ?? $defaut;
+
+        return is_string($valeur) ? $valeur : $defaut;
+    }
+
+    private function validerFiltre(
+        string $nom,
+        array $elements,
+        string $cle
+    ): int {
+        $valeur = $this->get($nom, '0');
+
+        $id = filter_var(
+            $valeur,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1]]
+        );
+
+        if ($id === false) {
+            return 0;
+        }
+
+        foreach ($elements as $element) {
+            if ((int) $element[$cle] === $id) {
+                return $id;
+            }
+        }
+
+        return 0;
+    }
+
+    private function parametresListe(): array
+    {
+        $tri = $this->get('tri', 'date');
+
+        if (!in_array($tri, [
+            'id', 'titre', 'categorie', 'statut',
+            'priorite', 'date', 'demandeur'
+        ], true)) {
+            $tri = 'date';
+        }
+
+        return [
+            'recherche' => trim($this->get('recherche')),
+
+            'categorie' => $this->validerFiltre(
+                'categorie',
+                $this->ticket->getCategories(),
+                'id_categorie'
+            ),
+
+            'statut' => $this->validerFiltre(
+                'statut',
+                $this->ticket->getStatuts(),
+                'id_statut'
+            ),
+
+            'priorite' => $this->validerFiltre(
+                'priorite',
+                $this->ticket->getPriorites(),
+                'id_priorite'
+            ),
+
+            'tri' => $tri,
+
+            'ordre' => $this->get('ordre') === 'asc'
+                ? 'asc' : 'desc',
+
+            'page' => max(1, (int) $this->get('page', '1'))
+        ];
+    }
+
+    public function index(): void
+    {
+        $user = $this->session->get('utilisateur');
+        $idUtilisateur = (int) $user['id'];
+
+        $estAdmin = $this->role->estAdmin($idUtilisateur);
+
+        $parametres = $this->parametresListe();
+
+        $limite = 5;
+
+        $total = $this->ticket->compter(
+            $idUtilisateur,
+            $estAdmin,
+            $parametres
+        );
+
+        $nombrePages = max(1, (int) ceil($total / $limite));
+
+        $page = min($parametres['page'], $nombrePages);
+
+        $parametres['page'] = $page;
+
+        $offset = ($page - 1) * $limite;
+
+        $tickets = $this->ticket->lister(
+            $idUtilisateur,
+            $estAdmin,
+            $parametres,
+            $parametres['tri'],
+            $parametres['ordre'],
+            $limite,
+            $offset
+        );
+
+        $this->app->render('tickets/index.php', [
+            'user' => $user,
+            'estAdmin' => $estAdmin,
+            'titre' => 'Tickets',
+            'tickets' => $tickets,
+            'categories' => $this->ticket->getCategories(),
+            'statuts' => $this->ticket->getStatuts(),
+            'priorites' => $this->ticket->getPriorites(),
+            'parametres' => $parametres,
+            'page' => $page,
+            'nombrePages' => $nombrePages,
+            'total' => $total,
+            'limite' => $limite,
+            'filAriane' => [
+                ['nom' => 'Accueil', 'url' => '/'],
+                ['nom' => 'Tickets']
+            ]
+        ]);
+    }
+
     public function show(string $id): void
     {
         $user = $this->session->get('utilisateur');
@@ -39,14 +168,19 @@ class TicketController
             return;
         }
 
+        $urlRetour = '/tickets?' . http_build_query(
+            $this->parametresListe()
+        );
+
         $this->app->render('tickets/show.php', [
             'ticket' => $ticket,
             'user' => $user,
             'estAdmin' => $estAdmin,
             'titre' => $ticket['titre'],
+            'urlRetour' => $urlRetour,
             'filAriane' => [
                 ['nom' => 'Accueil', 'url' => '/'],
-                ['nom' => 'Tickets', 'url' => '/tickets'],
+                ['nom' => 'Tickets', 'url' => $urlRetour],
                 ['nom' => $ticket['titre']]
             ]
         ]);

@@ -14,7 +14,7 @@
         <nav>
             <a href="/">Accueil</a> |
 
-            <a href="/tickets">
+            <a href="<?= htmlspecialchars($urlRetour ?? '/tickets') ?>">
                 <?= $estAdmin ? 'Tous les tickets' : 'Mes tickets' ?>
             </a>
 
