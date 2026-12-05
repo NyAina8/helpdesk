@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Connexion - HelpDesk</title>
+</head>
+<body>
+
+    <h1>HelpDesk</h1>
+    <h2>Connexion</h2>
+
+    <?php if (isset($erreur)): ?>
+        <p style="color: red;">
+            <?= htmlspecialchars($erreur) ?>
+        </p>
+    <?php endif; ?>
+
+    <?php if (isset($succes)): ?>
+        <p style="color: green;">
+            <?= htmlspecialchars($succes) ?>
+        </p>
+    <?php endif; ?>
+
+    <form action="/login" method="POST">
+        <input type="hidden" name="csrf_token"
+       value="<?= htmlspecialchars($csrf_token) ?>">
+        
+
+        <label>Adresse e-mail</label>
+        <input type="email" name="email"
+               autocomplete="username" required>
+
+        <br><br>
+
+        <label>Mot de passe</label>
+        <input type="password" name="mot_de_passe"
+               autocomplete="current-password" required>
+
+        <br><br>
+
+        <button type="submit">Se connecter</button>
+
+    </form>
+
+    <p><a href="/forgot-password">Mot de passe oublié ?</a></p>
+
+    <p><a href="/verify-email">Renvoyer le lien de vérification</a></p>
+
+    <p><a href="/register">Créer un compte</a></p>
+
+</body>
+</html>

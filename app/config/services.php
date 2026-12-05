@@ -84,13 +84,7 @@ $twig->addGlobal('app_env', $config->env());
 $twig->addGlobal('base_url', $config->baseUrl());
 
 // Map Flight render → Twig (single documented view path)
-$app->map('render', function (string $template, array $data = []) use ($app, $twig) {
-    // Allow "welcome" or "welcome.twig"
-    if (substr($template, -5) !== '.twig') {
-        $template .= '.twig';
-    }
-    $app->response()->write($twig->render($template, $data));
-});
+
 
 // ---------------------------------------------------------------------------
 // Session (flightphp/session)
@@ -146,3 +140,8 @@ $app->registerContainerHandler(function ($class, $params) use ($container) {
 $app->map('make', function ($class, $params = []) use ($container) {
     return $container->create($class, $params);
 });
+
+$app->view()->set(
+    'csrf_token',
+    $container->create(\App\Utils\Csrf::class)->token()
+);

@@ -57,3 +57,32 @@ CREATE TABLE historique_ticket (
     id_ticket INTEGER NOT NULL,
     FOREIGN KEY (id_ticket) REFERENCES ticket(id_ticket)
 );
+
+CREATE TABLE tentative_connexion (
+    id_tentative INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL,
+    date_tentative INTEGER NOT NULL
+);
+
+CREATE INDEX idx_tentative_email_date
+ON tentative_connexion(email, date_tentative);
+
+CREATE TABLE IF NOT EXISTS verification_email (
+    id_verification INTEGER PRIMARY KEY AUTOINCREMENT,
+    id_utilisateur INTEGER NOT NULL UNIQUE,
+    token TEXT NOT NULL UNIQUE,
+    date_expiration INTEGER NOT NULL,
+    FOREIGN KEY (id_utilisateur)
+        REFERENCES utilisateur(id_utilisateur)
+        ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS reinitialisation_mot_de_passe (
+    id_reinitialisation INTEGER PRIMARY KEY AUTOINCREMENT,
+    id_utilisateur INTEGER NOT NULL UNIQUE,
+    token TEXT NOT NULL UNIQUE,
+    date_expiration INTEGER NOT NULL,
+    FOREIGN KEY (id_utilisateur)
+        REFERENCES utilisateur(id_utilisateur)
+        ON DELETE CASCADE
+);
