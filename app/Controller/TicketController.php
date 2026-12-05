@@ -25,7 +25,7 @@ class TicketController
         $ticket = $this->ticket->findById((int) $id);
 
         if ($ticket === null) {
-            $this->app->halt(404, 'Ticket introuvable.');
+            $this->app->notFound();
             return;
         }
 
@@ -40,7 +40,15 @@ class TicketController
         }
 
         $this->app->render('tickets/show.php', [
-            'ticket' => $ticket
+            'ticket' => $ticket,
+            'user' => $user,
+            'estAdmin' => $estAdmin,
+            'titre' => $ticket['titre'],
+            'filAriane' => [
+                ['nom' => 'Accueil', 'url' => '/'],
+                ['nom' => 'Tickets', 'url' => '/tickets'],
+                ['nom' => $ticket['titre']]
+            ]
         ]);
     }
 }

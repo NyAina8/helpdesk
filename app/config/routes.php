@@ -3,42 +3,80 @@
 use App\Controller\HomeController;
 use App\Controller\AuthController;
 use App\Controller\UtilisateurController;
+use App\Controller\TicketController;
+use App\Controller\NavigationController;
+
 use App\Middleware\SecurityHeadersMiddleware;
 use App\Middleware\SessionMiddleware;
 use App\Middleware\CsrfMiddleware;
 use App\Middleware\AuthMiddleware;
 use App\Middleware\AdminMiddleware;
-use flight\net\Router;
-use App\Controller\TicketController;
 
+use flight\net\Router;
+use flight\Session;
+use App\Model\Role;
+
+// Page 404 personnalisée
+$app->map('notFound', function () use ($app, $session) {
+
+    $user = $session->get('utilisateur');
+
+    $estAdmin = $user
+        ? $app->make(Role::class)->estAdmin((int) $user['id'])
+        : false;
+
+    $app->make(SecurityHeadersMiddleware::class)->before([]);
+
+    $app->response()->clearBody();
+    $app->response()->status(404);
+
+    $app->render('errors/404.php', [
+        'user' => $user,
+        'estAdmin' => $estAdmin,
+        'titre' => 'Page introuvable',
+        'filAriane' => [
+            ['nom' => 'Erreur 404']
+        ]
+    ]);
+
+    $app->response()->send();
+    exit;
+});
 $router->group('', function (Router $router) {
 
-    // Routes publiques
+    // Authentification
     $router->get('/login', [AuthController::class, 'showLogin']);
     $router->post('/login', [AuthController::class, 'login']);
 
     $router->get('/register', [AuthController::class, 'showRegister']);
     $router->post('/register', [AuthController::class, 'register']);
 
+    // Vérification email
     $router->get('/verify-email', [AuthController::class, 'showVerification']);
     $router->post('/verify-email', [AuthController::class, 'verifyEmail']);
     $router->post('/resend-verification', [AuthController::class, 'resendVerification']);
 
+    // Mot de passe oublié
     $router->get('/forgot-password', [AuthController::class, 'showForgotPassword']);
     $router->post('/forgot-password', [AuthController::class, 'forgotPassword']);
+
     $router->get('/reset-password', [AuthController::class, 'showResetPassword']);
     $router->post('/reset-password', [AuthController::class, 'resetPassword']);
 
-    // Routes réservées aux utilisateurs connectés
+    // Routes privées
     $router->group('', function (Router $router) {
 
         $router->get('/', [HomeController::class, 'index']);
+
+        $router->post('/logout', [AuthController::class, 'logout']);
+
+        $router->get('/tickets', [NavigationController::class, 'tickets']);
+
         $router->get('/tickets/@id:[0-9]+', [
             TicketController::class, 'show'
         ]);
-        $router->post('/logout', [AuthController::class, 'logout']);
 
-        // Routes réservées aux administrateurs
+        // Routes administrateur
         $router->group('', function (Router $router) {
 
             $router->get('/utilisateurs', [

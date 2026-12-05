@@ -1,27 +1,20 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <title>Accueil - HelpDesk</title>
-</head>
-<body>
+<?php require __DIR__ . '/layouts/header.php'; ?>
 
-    <h1>HelpDesk</h1>
+<h2>
+    Bienvenue <?= htmlspecialchars($user['prenom']) ?>
+    <?= htmlspecialchars($user['nom']) ?>
+</h2>
 
-    <h2>
-        Bienvenue <?= htmlspecialchars($user['prenom']) ?>
-        <?= htmlspecialchars($user['nom']) ?>
-    </h2>
+<p>Bienvenue dans votre espace d'assistance informatique.</p>
 
-    <p>
-        Email : <?= htmlspecialchars($user['email']) ?>
-    </p>
+<?php if ($estAdmin): ?>
 
-    <form action="/logout" method="POST">
-        <input type="hidden" name="csrf_token"
-       value="<?= htmlspecialchars($csrf_token) ?>">
-        <button type="submit">Se déconnecter</button>
-    </form>
+    <p>Vous pouvez consulter tous les tickets et les utilisateurs.</p>
 
-</body>
-</html>
+<?php else: ?>
+
+    <p>Vous pouvez consulter vos tickets d'assistance.</p>
+
+<?php endif; ?>
+
+<?php require __DIR__ . '/layouts/footer.php'; ?>

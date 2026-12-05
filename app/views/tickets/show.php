@@ -1,20 +1,9 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <title>Ticket - HelpDesk</title>
-</head>
-<body>
+<?php require __DIR__ . '/../layouts/header.php'; ?>
 
-    <h1>
-        <?= htmlspecialchars($ticket['titre']) ?>
-    </h1>
+<h2><?= htmlspecialchars($ticket['titre']) ?></h2>
 
-    <p>
-        <?= htmlspecialchars($ticket['description']) ?>
-    </p>
+<p><?= htmlspecialchars($ticket['description']) ?></p>
 
-    <a href="/">Retour à l'accueil</a>
+<a href="/tickets">Retour à la liste des tickets</a>
 
-</body>
-</html>
+<?php require __DIR__ . '/../layouts/footer.php'; ?>

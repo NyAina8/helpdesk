@@ -5,13 +5,15 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use flight\Engine;
+use flight\Session;
 use flight\database\SimplePdo;
 
 class UtilisateurController
 {
     public function __construct(
         private Engine $app,
-        private SimplePdo $db
+        private SimplePdo $db,
+        private Session $session
     ) {}
 
     public function index(): void
@@ -28,7 +30,14 @@ class UtilisateurController
         $utilisateurs = $this->db->query($sql)->fetchAll();
 
         $this->app->render('utilisateurs/index.php', [
-            'utilisateurs' => $utilisateurs
+            'utilisateurs' => $utilisateurs,
+            'user' => $this->session->get('utilisateur'),
+            'estAdmin' => true,
+            'titre' => 'Utilisateurs',
+            'filAriane' => [
+                ['nom' => 'Accueil', 'url' => '/'],
+                ['nom' => 'Utilisateurs']
+            ]
         ]);
     }
 }

@@ -6,17 +6,15 @@ namespace App\Controller;
 
 use flight\Engine;
 use flight\Session;
+use App\Model\Role;
 
 class HomeController
 {
-    private Engine $app;
-    private Session $session;
-
-    public function __construct(Engine $app, Session $session)
-    {
-        $this->app = $app;
-        $this->session = $session;
-    }
+    public function __construct(
+        private Engine $app,
+        private Session $session,
+        private Role $role
+    ) {}
 
     public function index(): void
     {
@@ -28,7 +26,12 @@ class HomeController
         }
 
         $this->app->render('welcome.php', [
-            'user' => $user
+            'user' => $user,
+            'estAdmin' => $this->role->estAdmin((int) $user['id']),
+            'titre' => 'Accueil - HelpDesk',
+            'filAriane' => [
+                ['nom' => 'Accueil']
+            ]
         ]);
     }
 }

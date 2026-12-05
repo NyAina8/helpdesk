@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Controller\HomeController;
+use App\Model\Role;
 use flight\Engine;
 use flight\Session;
 use PHPUnit\Framework\TestCase;
@@ -22,10 +23,14 @@ class HomeControllerTest extends TestCase
         ];
 
         $session = $this->createMock(Session::class);
-
         $session->method('get')
             ->with('utilisateur')
             ->willReturn($user);
+
+        $role = $this->createMock(Role::class);
+        $role->method('estAdmin')
+            ->with(1)
+            ->willReturn(false);
 
         $app = $this->getMockBuilder(Engine::class)
             ->disableOriginalConstructor()
@@ -34,19 +39,25 @@ class HomeControllerTest extends TestCase
 
         $app->expects($this->once())
             ->method('render')
-            ->with('welcome.php', ['user' => $user]);
+            ->with('welcome.php', [
+                'user' => $user,
+                'estAdmin' => false,
+                'titre' => 'Accueil - HelpDesk',
+                'filAriane' => [
+                    ['nom' => 'Accueil']
+                ]
+            ]);
 
-        $controller = new HomeController($app, $session);
+        $controller = new HomeController($app, $session, $role);
         $controller->index();
     }
 
     public function testIndexRedirectsGuest(): void
     {
         $session = $this->createMock(Session::class);
+        $session->method('get')->willReturn(null);
 
-        $session->method('get')
-            ->with('utilisateur')
-            ->willReturn(null);
+        $role = $this->createMock(Role::class);
 
         $app = $this->getMockBuilder(Engine::class)
             ->disableOriginalConstructor()
@@ -57,7 +68,7 @@ class HomeControllerTest extends TestCase
             ->method('redirect')
             ->with('/login');
 
-        $controller = new HomeController($app, $session);
+        $controller = new HomeController($app, $session, $role);
         $controller->index();
     }
 }
