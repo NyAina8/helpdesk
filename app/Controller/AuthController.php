@@ -91,7 +91,8 @@ class AuthController
 
         if ((int) $user['email_verifie'] !== 1) {
             $this->app->render('auth/login.php', [
-                'erreur' => 'Veuillez vérifier votre adresse e-mail.'
+                'erreur' => 'Veuillez vérifier votre adresse e-mail.',
+                'afficherVerification' => true
             ]);
             return;
         }
@@ -302,9 +303,7 @@ class AuthController
             $this->session->clear();
             $this->session->regenerate(true);
 
-            $this->app->render('auth/login.php', [
-                'succes' => 'Mot de passe modifié avec succès.'
-            ]);
+            $this->app->redirect('/login');
             return;
         }
 

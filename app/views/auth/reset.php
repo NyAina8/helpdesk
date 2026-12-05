@@ -16,6 +16,8 @@
     <?php endif; ?>
 
     <form action="/reset-password" method="POST">
+        <input type="hidden" name="csrf_token"
+       value="<?= htmlspecialchars($csrf_token) ?>">
 
         <input type="hidden" name="token"
                value="<?= htmlspecialchars($token) ?>">

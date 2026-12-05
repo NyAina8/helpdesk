@@ -44,7 +44,13 @@
 
     <p><a href="/forgot-password">Mot de passe oublié ?</a></p>
 
-    <p><a href="/verify-email">Renvoyer le lien de vérification</a></p>
+    <?php if (!empty($afficherVerification)): ?>
+        <p>
+            <a href="/verify-email">
+                Renvoyer le lien de vérification
+            </a>
+        </p>
+    <?php endif; ?>
 
     <p><a href="/register">Créer un compte</a></p>
 
