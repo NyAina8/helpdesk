@@ -151,7 +151,18 @@ class TicketController
     {
         $user = $this->session->get('utilisateur');
 
-        $ticket = $this->ticket->findById((int) $id);
+        $idTicket = filter_var(
+            $id,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1]]
+        );
+
+        if ($idTicket === false) {
+            $this->app->notFound();
+            return;
+        }
+
+        $ticket = $this->ticket->findById($idTicket);
 
         if ($ticket === null) {
             $this->app->notFound();
@@ -168,16 +179,28 @@ class TicketController
             return;
         }
 
-        $urlRetour = '/tickets?' . http_build_query(
-            $this->parametresListe()
-        );
+        $historique = $this->ticket->getHistorique($idTicket);
+
+        $parametres = $this->parametresListe();
+
+        $query = http_build_query($parametres);
+
+        $urlRetour = '/tickets?' . $query;
+
+        $urlDetail = '/tickets/' . $idTicket;
 
         $this->app->render('tickets/show.php', [
             'ticket' => $ticket,
+            'historique' => $historique,
             'user' => $user,
             'estAdmin' => $estAdmin,
+            'statuts' => $estAdmin
+                ? $this->ticket->getStatuts()
+                : [],
             'titre' => $ticket['titre'],
             'urlRetour' => $urlRetour,
+            'urlDetail' => $urlDetail,
+            'query' => $query,
             'filAriane' => [
                 ['nom' => 'Accueil', 'url' => '/'],
                 ['nom' => 'Tickets', 'url' => $urlRetour],
@@ -185,4 +208,88 @@ class TicketController
             ]
         ]);
     }
+
+    public function changerStatut(string $id): void
+    {
+        $user = $this->session->get('utilisateur');
+
+        if (!$user || !$this->role->estAdmin((int) $user['id'])) {
+            $this->app->halt(403, 'Accès interdit.');
+            return;
+        }
+
+        $idTicket = filter_var(
+            $id,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1]]
+        );
+
+        if ($idTicket === false
+            || $this->ticket->findById($idTicket) === null) {
+            $this->app->notFound();
+            return;
+        }
+
+        $valeur = $_POST['id_statut'] ?? null;
+
+        $idStatut = is_string($valeur)
+            ? filter_var(
+                $valeur,
+                FILTER_VALIDATE_INT,
+                ['options' => ['min_range' => 1]]
+            )
+            : false;
+
+        if ($idStatut === false) {
+            $this->app->halt(400, 'Statut invalide.');
+            return;
+        }
+
+        try {
+
+            $resultat = $this->ticket->changerStatut(
+                $idTicket,
+                $idStatut
+            );
+
+        } catch (\PDOException $e) {
+
+            $code = (int) ($e->errorInfo[1] ?? 0);
+
+            if (in_array($code & 255, [5, 6], true)) {
+
+                $this->app->response()->header(
+                    'Retry-After',
+                    '2'
+                );
+
+                $this->app->halt(
+                    503,
+                    'La base de données est momentanément occupée. '
+                    . 'Veuillez réessayer.'
+                );
+
+                return;
+            }
+
+            throw $e;
+        }
+
+        if (!$resultat) {
+            $this->app->halt(
+                400,
+                'Changement de statut impossible.'
+            );
+            return;
+        }
+
+        $query = http_build_query(
+            $this->parametresListe()
+        );
+
+        $this->app->redirect(
+            '/tickets/' . $idTicket . '?' . $query
+        );
+    }
+
 }

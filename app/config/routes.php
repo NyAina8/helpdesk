@@ -42,6 +42,15 @@ $app->map('notFound', function () use ($app, $session) {
     $app->response()->send();
     exit;
 });
+
+$app->before('start', function () use ($app) {
+
+    $app->make(
+        SecurityHeadersMiddleware::class
+    )->before([]);
+
+});
+
 $router->group('', function (Router $router) {
 
     // Authentification
@@ -80,6 +89,10 @@ $router->group('', function (Router $router) {
 
             $router->get('/utilisateurs', [
                 UtilisateurController::class, 'index'
+            ]);
+
+            $router->post('/tickets/@id:[0-9]+/statut', [
+                TicketController::class, 'changerStatut'
             ]);
 
         }, [AdminMiddleware::class]);

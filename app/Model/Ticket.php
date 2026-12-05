@@ -15,10 +15,30 @@ class Ticket
 
     public function findById(int $id): ?array
     {
-        $stmt = $this->db->prepare(
-            "SELECT * FROM ticket
-             WHERE id_ticket = :id"
-        );
+        $sql = "SELECT
+                    t.id_ticket,
+                    t.titre,
+                    t.description,
+                    t.date_creation,
+                    t.id_utilisateur,
+                    t.id_statut,
+                    c.libelle AS categorie,
+                    s.libelle AS statut,
+                    p.libelle AS priorite,
+                    u.nom,
+                    u.prenom
+                FROM ticket t
+                JOIN categorie c
+                    ON c.id_categorie = t.id_categorie
+                JOIN statut s
+                    ON s.id_statut = t.id_statut
+                JOIN priorite p
+                    ON p.id_priorite = t.id_priorite
+                JOIN utilisateur u
+                    ON u.id_utilisateur = t.id_utilisateur
+                WHERE t.id_ticket = :id";
+
+        $stmt = $this->db->prepare($sql);
 
         $stmt->execute(['id' => $id]);
 
@@ -207,5 +227,147 @@ class Ticket
         return $this->db->query(
             "SELECT * FROM priorite ORDER BY niveau"
         )->fetchAll();
+    }
+
+    public function getHistorique(int $idTicket): array
+    {
+        $sql = "SELECT
+                    id_historique,
+                    action,
+                    description,
+                    date_action
+                FROM historique_ticket
+                WHERE id_ticket = :id
+                ORDER BY date_action DESC, id_historique DESC";
+
+        $stmt = $this->db->prepare($sql);
+
+        $stmt->execute(['id' => $idTicket]);
+
+        return $stmt->fetchAll();
+    }
+
+
+    public function changerStatut(
+        int $idTicket,
+        int $idStatut
+    ): bool {
+        $this->db->exec('PRAGMA busy_timeout = 1000');
+
+        for ($tentative = 1; $tentative <= 3; $tentative++) {
+
+            $transactionActive = false;
+
+            try {
+                $this->db->exec('BEGIN IMMEDIATE');
+
+                $transactionActive = true;
+
+                $ticket = $this->findById($idTicket);
+
+                if ($ticket === null) {
+                    $this->db->exec('ROLLBACK');
+                    return false;
+                }
+
+                $stmt = $this->db->prepare(
+                    "SELECT libelle
+                    FROM statut
+                    WHERE id_statut = :id"
+                );
+
+                $stmt->execute(['id' => $idStatut]);
+
+                $nouveauStatut = $stmt->fetch();
+
+                $stmt->closeCursor();
+
+                if ($nouveauStatut === false) {
+                    $this->db->exec('ROLLBACK');
+                    return false;
+                }
+
+                if ((int) $ticket['id_statut'] === $idStatut) {
+                    $this->db->exec('COMMIT');
+                    return true;
+                }
+
+                $stmt = $this->db->prepare(
+                    "UPDATE ticket
+                    SET id_statut = :statut
+                    WHERE id_ticket = :id"
+                );
+
+                $stmt->execute([
+                    'statut' => $idStatut,
+                    'id' => $idTicket
+                ]);
+
+                $description =
+                    'Statut modifié : ' . $ticket['statut']
+                    . ' vers ' . $nouveauStatut['libelle'];
+
+                $stmt = $this->db->prepare(
+                    "INSERT INTO historique_ticket (
+                        action,
+                        description,
+                        date_action,
+                        id_ticket
+                    )
+                    VALUES (
+                        :action,
+                        :description,
+                        CURRENT_TIMESTAMP,
+                        :id
+                    )"
+                );
+
+                $stmt->execute([
+                    'action' => 'Changement de statut',
+                    'description' => $description,
+                    'id' => $idTicket
+                ]);
+
+                $this->db->exec('COMMIT');
+
+                return true;
+
+            } catch (\Throwable $e) {
+
+                if ($transactionActive) {
+
+                    try {
+                            $this->db->exec('ROLLBACK');
+
+                    } catch (\Throwable $rollbackError) {
+
+                        error_log(
+                                'Rollback SQLite : '
+                                . $rollbackError->getMessage()
+                        );
+                    }
+                }
+
+                if ($e instanceof \PDOException) {
+
+                    $code = (int) ($e->errorInfo[1] ?? 0);
+
+                    $estVerrouille = in_array(
+                        $code & 255,
+                        [5, 6],
+                        true
+                    );
+
+                    if ($estVerrouille && $tentative < 3) {
+                        usleep(100000 * $tentative);
+                        continue;
+                    }
+                }
+
+                throw $e;
+            }
+        }
+
+        return false;
     }
 }

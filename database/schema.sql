@@ -86,3 +86,10 @@ CREATE TABLE IF NOT EXISTS reinitialisation_mot_de_passe (
         REFERENCES utilisateur(id_utilisateur)
         ON DELETE CASCADE
 );
+
+CREATE INDEX IF NOT EXISTS idx_historique_ticket_date
+ON historique_ticket (
+    id_ticket,
+    date_action DESC,
+    id_historique DESC
+);

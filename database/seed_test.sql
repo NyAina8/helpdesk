@@ -32,6 +32,25 @@ VALUES (
 )
 ON CONFLICT(email) DO NOTHING;
 
+CREATE TEMP TRIGGER seed_historique_creation
+AFTER INSERT ON main.ticket
+BEGIN
+
+    INSERT INTO historique_ticket (
+        action,
+        description,
+        date_action,
+        id_ticket
+    )
+    VALUES (
+        'Création',
+        'Création du ticket.',
+        NEW.date_creation,
+        NEW.id_ticket
+    );
+
+END;
+
 -- Premier ticket de Jean
 INSERT INTO ticket (
     titre, description, id_utilisateur,
@@ -127,7 +146,6 @@ AND NOT EXISTS (
     WHERE t.titre = 'Incident informatique ' || n
     AND t.id_utilisateur = u.id_utilisateur
 );
-
+DROP TRIGGER IF EXISTS temp.seed_historique_creation;
 COMMIT;
 
-SELECT COUNT(*) FROM ticket;
