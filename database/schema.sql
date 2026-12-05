@@ -1,0 +1,59 @@
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE role (
+    id_role INTEGER PRIMARY KEY AUTOINCREMENT,
+    libelle TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE categorie (
+    id_categorie INTEGER PRIMARY KEY AUTOINCREMENT,
+    libelle TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE statut (
+    id_statut INTEGER PRIMARY KEY AUTOINCREMENT,
+    libelle TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE priorite (
+    id_priorite INTEGER PRIMARY KEY AUTOINCREMENT,
+    libelle TEXT NOT NULL UNIQUE,
+    niveau INTEGER NOT NULL UNIQUE
+);
+
+CREATE TABLE utilisateur (
+    id_utilisateur INTEGER PRIMARY KEY AUTOINCREMENT,
+    nom TEXT NOT NULL,
+    prenom TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    mot_de_passe TEXT NOT NULL,
+    email_verifie INTEGER NOT NULL DEFAULT 0
+        CHECK (email_verifie IN (0, 1)),
+    date_creation TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    id_role INTEGER NOT NULL,
+    FOREIGN KEY (id_role) REFERENCES role(id_role)
+);
+
+CREATE TABLE ticket (
+    id_ticket INTEGER PRIMARY KEY AUTOINCREMENT,
+    titre TEXT NOT NULL,
+    description TEXT NOT NULL,
+    date_creation TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    id_utilisateur INTEGER NOT NULL,
+    id_categorie INTEGER NOT NULL,
+    id_statut INTEGER NOT NULL,
+    id_priorite INTEGER NOT NULL,
+    FOREIGN KEY (id_utilisateur) REFERENCES utilisateur(id_utilisateur),
+    FOREIGN KEY (id_categorie) REFERENCES categorie(id_categorie),
+    FOREIGN KEY (id_statut) REFERENCES statut(id_statut),
+    FOREIGN KEY (id_priorite) REFERENCES priorite(id_priorite)
+);
+
+CREATE TABLE historique_ticket (
+    id_historique INTEGER PRIMARY KEY AUTOINCREMENT,
+    action TEXT NOT NULL,
+    description TEXT,
+    date_action TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    id_ticket INTEGER NOT NULL,
+    FOREIGN KEY (id_ticket) REFERENCES ticket(id_ticket)
+);

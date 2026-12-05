@@ -1,0 +1,25 @@
+/vendor/
+/.vscode/
+/.vagrant/
+/.runway-creds.json
+
+# Configuration sensible
+/.env
+
+# Bases de données SQLite
+/database.sqlite
+/database.sqlite-*
+/database/*.sqlite
+/database/*.sqlite-*
+
+# Cache et logs
+/app/cache/*
+!/app/cache/.gitkeep
+/app/log/*
+!/app/log/.gitkeep
+
+# Tests
+/.phpunit.result.cache
+/phpunit.xml
+/coverage/
+/clover.xml
