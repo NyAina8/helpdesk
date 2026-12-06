@@ -1,0 +1,385 @@
+[
+  {
+    "test": "Guest protected /",
+    "passed": true,
+    "details": "303"
+  },
+  {
+    "test": "Guest protected /profil",
+    "passed": true,
+    "details": "303"
+  },
+  {
+    "test": "Guest protected /tickets",
+    "passed": true,
+    "details": "303"
+  },
+  {
+    "test": "Guest protected /utilisateurs",
+    "passed": true,
+    "details": "303"
+  },
+  {
+    "test": "Guest protected /corbeille",
+    "passed": true,
+    "details": "303"
+  },
+  {
+    "test": "Guest protected /journal-suppressions",
+    "passed": true,
+    "details": "303"
+  },
+  {
+    "test": "Unknown URL 404",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Missing CSRF rejected",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Login error generic",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Rate limit after five failures",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Unverified email cannot log in",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Verified employee login",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Employee forbidden /utilisateurs",
+    "passed": true,
+    "details": "403"
+  },
+  {
+    "test": "Employee forbidden /corbeille",
+    "passed": true,
+    "details": "403"
+  },
+  {
+    "test": "Employee forbidden /journal-suppressions",
+    "passed": true,
+    "details": "403"
+  },
+  {
+    "test": "Employee forbidden other owner id",
+    "passed": true,
+    "details": "403"
+  },
+  {
+    "test": "Invalid ticket 404",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Employee list limited to own tickets",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Pagination server-side",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Empty list explicit",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Filters included in detail links",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Filters preserved on return link",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Detail context and history",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Detail XSS escaped",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Detail no unauthorized actions",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Detail direct share link",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Central profile page",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Email and role protected in UI",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Profile invalid language refused",
+    "passed": true,
+    "details": "422"
+  },
+  {
+    "test": "Profile keeps input after validation error",
+    "passed": false,
+    "details": "The entered name is replaced by the saved profile value."
+  },
+  {
+    "test": "Old password required",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Profile save redirects",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Email and role forged values ignored",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Profile translated after language preference",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Profile includes cancel action",
+    "passed": false,
+    "details": "Only save/change password buttons; no dedicated cancel/reset action."
+  },
+  {
+    "test": "Notification preference affects dashboard",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Application language applies beyond profile",
+    "passed": false,
+    "details": "Dashboard remains lang=fr; language explicitly limited to the profile page."
+  },
+  {
+    "test": "Logout redirects",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Logout success notification",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Preferences persist after logout",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Admin login",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Admin screen /",
+    "passed": true,
+    "details": "200"
+  },
+  {
+    "test": "Admin screen /tickets",
+    "passed": true,
+    "details": "200"
+  },
+  {
+    "test": "Admin screen /utilisateurs",
+    "passed": true,
+    "details": "200"
+  },
+  {
+    "test": "Admin screen /profil",
+    "passed": true,
+    "details": "200"
+  },
+  {
+    "test": "Admin screen /corbeille",
+    "passed": true,
+    "details": "200"
+  },
+  {
+    "test": "Admin screen /journal-suppressions",
+    "passed": true,
+    "details": "200"
+  },
+  {
+    "test": "Dashboard three KPIs",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Dashboard date source charts",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "No active CSS dashboard",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Dashboard breadcrumb",
+    "passed": false,
+    "details": "No breadcrumb in this Twig dashboard layout."
+  },
+  {
+    "test": "Loading script compatible with CSP",
+    "passed": false,
+    "details": "CSP strict-dynamic with nonce, but feedback.js tag lacks nonce."
+  },
+  {
+    "test": "Status update POST redirect",
+    "passed": true,
+    "details": "303"
+  },
+  {
+    "test": "Status update success notification",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Read-only confirmation suppression",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Execute suppression",
+    "passed": true,
+    "details": "303"
+  },
+  {
+    "test": "Success notice suppression",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Read-only confirmation restauration",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Execute restauration",
+    "passed": true,
+    "details": "303"
+  },
+  {
+    "test": "Success notice restauration",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Read-only confirmation suppression",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Execute suppression",
+    "passed": true,
+    "details": "303"
+  },
+  {
+    "test": "Success notice suppression",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Read-only confirmation purge",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Execute purge",
+    "passed": true,
+    "details": "303"
+  },
+  {
+    "test": "Success notice purge",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Purge ticket 404",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Audit survives purge",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "Loading JS served",
+    "passed": true,
+    "details": ""
+  },
+  {
+    "test": "No create-ticket route",
+    "passed": true,
+    "details": "PDF does not explicitly require a ticket creation form; workflow gap for helpdesk noted separately."
+  },
+  {
+    "test": "Expired verification token refused",
+    "passed": true
+  },
+  {
+    "test": "Email verification requires POST then marks verified",
+    "passed": true
+  },
+  {
+    "test": "Verification token is single-use",
+    "passed": true
+  },
+  {
+    "test": "Reset rejects password confirmation mismatch",
+    "passed": true
+  },
+  {
+    "test": "Valid reset succeeds",
+    "passed": true
+  },
+  {
+    "test": "Reset token single-use",
+    "passed": true
+  },
+  {
+    "test": "Verified account logs in with reset password",
+    "passed": true
+  },
+  {
+    "test": "Unexpected database error produces safe HTTP 500 and rolls back",
+    "passed": true,
+    "status": 500
+  }
+]

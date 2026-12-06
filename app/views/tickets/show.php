@@ -1,4 +1,16 @@
-<?php require __DIR__ . '/../layouts/header.php'; ?>
+<?php
+/**
+ * @var bool $estAdmin
+ * @var string $query
+ * @var string $csrf_token
+ * @var list<array<string,mixed>> $statuts
+ * @var string $urlDetail
+ * @var string $urlRetour
+ */
+
+/** @var array<string,mixed> $ticket */
+require __DIR__ . '/../layouts/header.php';
+?>
 
 <h2>Détail du ticket #<?= (int) $ticket['id_ticket'] ?></h2>
 
@@ -63,7 +75,7 @@
 
     <?php if (empty($historique)): ?>
 
-        <p>Aucun historique disponible.</p>
+        <p role="status">Aucun historique disponible pour ce ticket.</p>
 
     <?php else: ?>
 
@@ -112,6 +124,8 @@
     <h3>Actions disponibles</h3>
 
     <?php if ($estAdmin): ?>
+
+        <p><a href="/tickets/<?= (int) $ticket['id_ticket'] ?>/suppression">Mettre à la corbeille</a></p>
 
         <form
             action="/tickets/<?= (int) $ticket['id_ticket'] ?>/statut?<?= htmlspecialchars($query) ?>"

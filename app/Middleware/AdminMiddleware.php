@@ -16,6 +16,7 @@ class AdminMiddleware
         private Role $role
     ) {}
 
+    /** @param array<string,mixed> $params */
     public function before(array $params): void
     {
         $user = $this->session->get('utilisateur');

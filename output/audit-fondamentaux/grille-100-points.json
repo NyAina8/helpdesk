@@ -1,0 +1,902 @@
+[
+  {
+    "id": "01-E1",
+    "theme": "Authentification",
+    "page_pdf": 4,
+    "type": "élément typique",
+    "point": "Inscription",
+    "verdict": "PARTIEL",
+    "preuve_ou_limite": "Inscription présente, validation serveur et hashage. Création en base testée par HelpdeskMigrationTest. Réception réelle du mail non testée."
+  },
+  {
+    "id": "01-E2",
+    "theme": "Authentification",
+    "page_pdf": 4,
+    "type": "élément typique",
+    "point": "Connexion et déconnexion",
+    "verdict": "OK",
+    "preuve_ou_limite": "HTTP : connexion employé/admin, déconnexion et confirmation de déconnexion réussies."
+  },
+  {
+    "id": "01-E3",
+    "theme": "Authentification",
+    "page_pdf": 4,
+    "type": "élément typique",
+    "point": "Mot de passe oublié",
+    "verdict": "PARTIEL",
+    "preuve_ou_limite": "Écrans de demande et réinitialisation présents. Réinitialisation HTTP réussie avec jeton injecté dans la base jetable. Acheminement du mail non vérifié."
+  },
+  {
+    "id": "01-E4",
+    "theme": "Authentification",
+    "page_pdf": 4,
+    "type": "élément typique",
+    "point": "Session ou jeton (JWT)",
+    "verdict": "OK",
+    "preuve_ou_limite": "Session serveur flightphp/session ; renouvellement à la connexion, expiration après 30 minutes d’inactivité dans SessionMiddleware. JWT non utilisé."
+  },
+  {
+    "id": "01-E5",
+    "theme": "Authentification",
+    "page_pdf": 4,
+    "type": "élément typique",
+    "point": "Vérification de l'adresse e-mail",
+    "verdict": "PARTIEL",
+    "preuve_ou_limite": "Connexion du compte non vérifié refusée ; vérification par POST et jeton à usage unique testée en HTTP. Réception de l’e-mail non vérifiée."
+  },
+  {
+    "id": "01-P1",
+    "theme": "Authentification",
+    "page_pdf": 5,
+    "type": "piège",
+    "point": "Mot de passe en clair en base",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Utilisateur::create utilise password_hash ; login vérifie avec password_verify. Les tests de changement/reset vérifient le nouveau hash."
+  },
+  {
+    "id": "01-P2",
+    "theme": "Authentification",
+    "page_pdf": 5,
+    "type": "piège",
+    "point": "Jeton sans date d'expiration",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Jeton : date_expiration et condition date_expiration > maintenant. Jeton expiré refusé en HTTP."
+  },
+  {
+    "id": "01-P3",
+    "theme": "Authentification",
+    "page_pdf": 5,
+    "type": "piège",
+    "point": "Erreur trop précise (« e-mail inconnu »)",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "HTTP : identifiant absent produit « Identifiants incorrects. » ; demandes de reset/vérification ont une réponse conditionnelle générique."
+  },
+  {
+    "id": "01-P4",
+    "theme": "Authentification",
+    "page_pdf": 5,
+    "type": "piège",
+    "point": "Aucune limite de tentatives",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "HTTP : après 5 échecs, « Trop de tentatives ». Fenêtre de 15 minutes dans TentativeConnexion."
+  },
+  {
+    "id": "01-P5",
+    "theme": "Authentification",
+    "page_pdf": 5,
+    "type": "piège",
+    "point": "Secret JWT écrit dans le code",
+    "verdict": "SANS OBJET",
+    "preuve_ou_limite": "Pas de JWT dans cette application ; la session satisfait l’alternative « Session ou jeton (JWT) »."
+  },
+  {
+    "id": "02-E1",
+    "theme": "Autorisation",
+    "page_pdf": 7,
+    "type": "élément typique",
+    "point": "Rôles (admin, utilisateur)",
+    "verdict": "OK",
+    "preuve_ou_limite": "Rôles ADMIN et EMPLOYE ; middleware AdminMiddleware et contrôle Role::estAdmin."
+  },
+  {
+    "id": "02-E2",
+    "theme": "Autorisation",
+    "page_pdf": 7,
+    "type": "élément typique",
+    "point": "Pages protégées",
+    "verdict": "OK",
+    "preuve_ou_limite": "HTTP : visiteur redirigé depuis /, /profil, /tickets, /utilisateurs, /corbeille, /journal-suppressions."
+  },
+  {
+    "id": "02-E3",
+    "theme": "Autorisation",
+    "page_pdf": 7,
+    "type": "élément typique",
+    "point": "Routes d'API protégées",
+    "verdict": "ABSENT / SANS API",
+    "preuve_ou_limite": "Aucune route d’API n’est exposée dans app/config/routes.php. La protection d’une API ne peut donc pas être démontrée. À ajouter si la grille impose explicitement une API."
+  },
+  {
+    "id": "02-E4",
+    "theme": "Autorisation",
+    "page_pdf": 7,
+    "type": "élément typique",
+    "point": "Droits par action",
+    "verdict": "OK",
+    "preuve_ou_limite": "HTTP et tests PHPUnit : employé interdit sur administration ; suppression, restauration, purge et changement de statut réservés aux administrateurs."
+  },
+  {
+    "id": "02-E5",
+    "theme": "Autorisation",
+    "page_pdf": 7,
+    "type": "élément typique",
+    "point": "Propriété des données",
+    "verdict": "OK",
+    "preuve_ou_limite": "HTTP : /tickets/12 appartenant à un autre employé renvoie 403 ; liste limitée aux 11 tickets du compte testé."
+  },
+  {
+    "id": "02-P1",
+    "theme": "Autorisation",
+    "page_pdf": 8,
+    "type": "piège",
+    "point": "Contrôle uniquement côté interface",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Les permissions sont contrôlées dans les routes, contrôleurs et le service de suppression ; elles ne dépendent pas des boutons."
+  },
+  {
+    "id": "02-P2",
+    "theme": "Autorisation",
+    "page_pdf": 8,
+    "type": "piège",
+    "point": "Rôle envoyé par le client",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "HTTP : id_role=1 et id_utilisateur=1 forgés dans le profil ignorés ; e-mail et rôle restent ceux du compte connecté."
+  },
+  {
+    "id": "02-P3",
+    "theme": "Autorisation",
+    "page_pdf": 8,
+    "type": "piège",
+    "point": "Route d'API oubliée",
+    "verdict": "SANS OBJET",
+    "preuve_ou_limite": "Pas d’API existante à oublier. Cela ne constitue pas un test positif d’autorisation d’API."
+  },
+  {
+    "id": "02-P4",
+    "theme": "Autorisation",
+    "page_pdf": 8,
+    "type": "piège",
+    "point": "Accès aux données d'autrui par l'id",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Accès direct à l’identifiant du ticket d’autrui refusé en HTTP."
+  },
+  {
+    "id": "02-P5",
+    "theme": "Autorisation",
+    "page_pdf": 8,
+    "type": "piège",
+    "point": "Trop de rôles à maintenir",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Deux rôles seulement dans les données de référence ; pas de multiplication inutile des rôles."
+  },
+  {
+    "id": "03-E1",
+    "theme": "Navigation",
+    "page_pdf": 10,
+    "type": "élément typique",
+    "point": "Menu principal",
+    "verdict": "OK",
+    "preuve_ou_limite": "Menus sur les pages actives : tableau de bord, tickets, profil ; options d’administration selon le rôle."
+  },
+  {
+    "id": "03-E2",
+    "theme": "Navigation",
+    "page_pdf": 10,
+    "type": "élément typique",
+    "point": "Routes (une adresse par écran)",
+    "verdict": "OK",
+    "preuve_ou_limite": "Écrans accessibles par leurs URL ; vérification HTTP des 6 principales pages privées et des pages de connexion."
+  },
+  {
+    "id": "03-E3",
+    "theme": "Navigation",
+    "page_pdf": 10,
+    "type": "élément typique",
+    "point": "Fil d'Ariane",
+    "verdict": "PARTIEL",
+    "preuve_ou_limite": "Fil d’Ariane dans les vues PHP (tickets, utilisateurs). Les nouvelles vues Twig profil/corbeille n’ont pas de fil d’Ariane. Son absence sur l’accueil seul n’est pas considérée comme un défaut bloquant."
+  },
+  {
+    "id": "03-E4",
+    "theme": "Navigation",
+    "page_pdf": 10,
+    "type": "élément typique",
+    "point": "Page d'accueil",
+    "verdict": "OK",
+    "preuve_ou_limite": "/ affiche le tableau de bord après connexion ; sinon redirection vers /login."
+  },
+  {
+    "id": "03-E5",
+    "theme": "Navigation",
+    "page_pdf": 10,
+    "type": "élément typique",
+    "point": "Page 404",
+    "verdict": "OK",
+    "preuve_ou_limite": "HTTP : URL inconnue et ticket inexistant renvoient 404 avec une page de retour."
+  },
+  {
+    "id": "03-P1",
+    "theme": "Navigation",
+    "page_pdf": 11,
+    "type": "piège",
+    "point": "Même menu pour tous les rôles",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Le menu principal et les raccourcis administratifs dépendent du rôle. Le profil a un menu commun, sans action administrative exposée."
+  },
+  {
+    "id": "03-P2",
+    "theme": "Navigation",
+    "page_pdf": 11,
+    "type": "piège",
+    "point": "Aucun retour arrière possible",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Lien détail -> liste et menus de retour présents ; la confirmation de suppression offre Annuler."
+  },
+  {
+    "id": "03-P3",
+    "theme": "Navigation",
+    "page_pdf": 11,
+    "type": "piège",
+    "point": "Liens morts",
+    "verdict": "OK SUR PÉRIMÈTRE TESTÉ",
+    "preuve_ou_limite": "Pages actives et liens liste/détail/retour, profil, corbeille et journal testés. Les anciens liens /posts et /api/posts du bloc de base ne sont pas affichés dans les écrans actifs qui le remplacent."
+  },
+  {
+    "id": "03-P4",
+    "theme": "Navigation",
+    "page_pdf": 11,
+    "type": "piège",
+    "point": "État perdu au rafraîchissement",
+    "verdict": "OK POUR LES LISTES",
+    "preuve_ou_limite": "Filtres, tri, page et période conservés dans les URL ; test HTTP aller/retour. La perte de saisie après erreur de profil est traitée au besoin Formulaire."
+  },
+  {
+    "id": "03-P5",
+    "theme": "Navigation",
+    "page_pdf": 11,
+    "type": "piège",
+    "point": "Trop de niveaux à traverser",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Accès direct depuis le menu aux écrans principaux ; consultation d’un détail depuis la liste sans hiérarchie profonde."
+  },
+  {
+    "id": "04-E1",
+    "theme": "Liste",
+    "page_pdf": 13,
+    "type": "élément typique",
+    "point": "Tableau ou cartes",
+    "verdict": "OK",
+    "preuve_ou_limite": "Tableaux de tickets, utilisateurs, corbeille et journal."
+  },
+  {
+    "id": "04-E2",
+    "theme": "Liste",
+    "page_pdf": 13,
+    "type": "élément typique",
+    "point": "Tri par colonne",
+    "verdict": "OK SUR TICKETS",
+    "preuve_ou_limite": "Liens de tri par ID, titre, demandeur pour admin, catégorie, statut, priorité et date ; ORDER BY avant LIMIT."
+  },
+  {
+    "id": "04-E3",
+    "theme": "Liste",
+    "page_pdf": 13,
+    "type": "élément typique",
+    "point": "Recherche",
+    "verdict": "OK SUR TICKETS",
+    "preuve_ou_limite": "Recherche GET sur titre/description ; recherche SQL testée à 100 000 tickets."
+  },
+  {
+    "id": "04-E4",
+    "theme": "Liste",
+    "page_pdf": 13,
+    "type": "élément typique",
+    "point": "Filtres",
+    "verdict": "OK SUR TICKETS",
+    "preuve_ou_limite": "Catégorie, statut, priorité, dates et alerte ; filtres transmis au comptage et à la liste."
+  },
+  {
+    "id": "04-E5",
+    "theme": "Liste",
+    "page_pdf": 13,
+    "type": "élément typique",
+    "point": "Pagination",
+    "verdict": "PARTIEL",
+    "preuve_ou_limite": "Tickets paginés par 5, corbeille/journal par 20. La liste des utilisateurs ne possède pas de pagination."
+  },
+  {
+    "id": "04-P1",
+    "theme": "Liste",
+    "page_pdf": 14,
+    "type": "piège",
+    "point": "Tout charger d'un seul coup",
+    "verdict": "PARTIEL",
+    "preuve_ou_limite": "Tickets/corbeille/journal utilisent LIMIT/OFFSET. UtilisateurController.php:21-32 exécute fetchAll sans LIMIT ; getHistorique charge également tout l’historique d’un ticket."
+  },
+  {
+    "id": "04-P2",
+    "theme": "Liste",
+    "page_pdf": 14,
+    "type": "piège",
+    "point": "Recherche à chaque frappe sans délai",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Recherche déclenchée par soumission du formulaire, pas à chaque frappe ; aucun debounce nécessaire dans ce fonctionnement."
+  },
+  {
+    "id": "04-P3",
+    "theme": "Liste",
+    "page_pdf": 14,
+    "type": "piège",
+    "point": "Tri limité à la page courante",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Tri SQL sur tous les résultats, avant LIMIT/OFFSET ; test de charge : premier titre global Ticket 000001."
+  },
+  {
+    "id": "04-P4",
+    "theme": "Liste",
+    "page_pdf": 14,
+    "type": "piège",
+    "point": "Liste vide sans message",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "États vides explicites pour tickets, utilisateurs, corbeille, journal et historique ; état vide tickets vérifié en HTTP."
+  },
+  {
+    "id": "04-P5",
+    "theme": "Liste",
+    "page_pdf": 14,
+    "type": "piège",
+    "point": "Filtres perdus au retour",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "HTTP : les liens détail et retour conservent recherche, filtres, tri, ordre et page."
+  },
+  {
+    "id": "05-E1",
+    "theme": "Détail",
+    "page_pdf": 16,
+    "type": "élément typique",
+    "point": "Informations principales",
+    "verdict": "OK",
+    "preuve_ou_limite": "Titre, description, date et identifiant affichés sur /tickets/{id}."
+  },
+  {
+    "id": "05-E2",
+    "theme": "Détail",
+    "page_pdf": 16,
+    "type": "élément typique",
+    "point": "Données liées",
+    "verdict": "OK",
+    "preuve_ou_limite": "Demandeur, catégorie, statut et priorité obtenus par jointures et affichés."
+  },
+  {
+    "id": "05-E3",
+    "theme": "Détail",
+    "page_pdf": 16,
+    "type": "élément typique",
+    "point": "Historique",
+    "verdict": "OK",
+    "preuve_ou_limite": "Historique lié au ticket, trié par date/action ; création et changement de statut visibles."
+  },
+  {
+    "id": "05-E4",
+    "theme": "Détail",
+    "page_pdf": 16,
+    "type": "élément typique",
+    "point": "Actions possibles",
+    "verdict": "OK",
+    "preuve_ou_limite": "Administrateur : changer le statut et mettre à la corbeille ; employé : consultation autorisée seulement."
+  },
+  {
+    "id": "05-E5",
+    "theme": "Détail",
+    "page_pdf": 16,
+    "type": "élément typique",
+    "point": "Retour vers la liste",
+    "verdict": "OK",
+    "preuve_ou_limite": "Lien Retour à la liste avec les paramètres ; vérifié en HTTP."
+  },
+  {
+    "id": "05-P1",
+    "theme": "Détail",
+    "page_pdf": 17,
+    "type": "piège",
+    "point": "Identifiant inexistant non géré",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "HTTP : ticket absent et identifiant non routé renvoient 404."
+  },
+  {
+    "id": "05-P2",
+    "theme": "Détail",
+    "page_pdf": 17,
+    "type": "piège",
+    "point": "Requêtes multiples pour une page (N+1)",
+    "verdict": "ÉVITÉ POUR N+1",
+    "preuve_ou_limite": "Lecture de Ticket::findById : jointures pour les relations ; une requête pour l’historique, sans requête par ligne. Requêtes de référence répétées en nombre fixe, pas N+1."
+  },
+  {
+    "id": "05-P3",
+    "theme": "Détail",
+    "page_pdf": 17,
+    "type": "piège",
+    "point": "Données sensibles exposées",
+    "verdict": "ÉVITÉ SUR LES ÉCRANS TESTÉS",
+    "preuve_ou_limite": "Aucun hash/mot de passe dans le détail ou la page utilisateurs ; texte de description HTML échappé en HTTP ; Profile::get ne renvoie pas le hash."
+  },
+  {
+    "id": "05-P4",
+    "theme": "Détail",
+    "page_pdf": 17,
+    "type": "piège",
+    "point": "Actions visibles sans droit",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "HTTP : les boutons statut/suppression sont absents chez l’employé ; serveur refuse également les opérations non autorisées."
+  },
+  {
+    "id": "05-P5",
+    "theme": "Détail",
+    "page_pdf": 17,
+    "type": "piège",
+    "point": "Lien impossible à partager",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Lien direct /tickets/{id} partageable ; son destinataire doit toujours être autorisé, ce qui est attendu."
+  },
+  {
+    "id": "06-E1",
+    "theme": "Formulaire",
+    "page_pdf": 19,
+    "type": "élément typique",
+    "point": "Champs typés",
+    "verdict": "OK",
+    "preuve_ou_limite": "Champs email, password, date, search, checkbox, select ; champs obligatoires et attributs de format présents."
+  },
+  {
+    "id": "06-E2",
+    "theme": "Formulaire",
+    "page_pdf": 19,
+    "type": "élément typique",
+    "point": "Validation",
+    "verdict": "OK",
+    "preuve_ou_limite": "Validation serveur pour inscription, profil, mot de passe, période, statut et confirmations ; tests d’entrées invalides réussis."
+  },
+  {
+    "id": "06-E3",
+    "theme": "Formulaire",
+    "page_pdf": 19,
+    "type": "élément typique",
+    "point": "Messages d'erreur",
+    "verdict": "OK",
+    "preuve_ou_limite": "Messages textuels d’erreur, rôles alert/status et champs password non réaffichés ; erreurs génériques intentionnelles à la connexion."
+  },
+  {
+    "id": "06-E4",
+    "theme": "Formulaire",
+    "page_pdf": 19,
+    "type": "élément typique",
+    "point": "Valeurs par défaut",
+    "verdict": "OK",
+    "preuve_ou_limite": "Profil prérempli depuis la base ; période de 30 jours ; filtres et statut sélectionnés conservés."
+  },
+  {
+    "id": "06-E5",
+    "theme": "Formulaire",
+    "page_pdf": 19,
+    "type": "élément typique",
+    "point": "Annuler et enregistrer",
+    "verdict": "PARTIEL",
+    "preuve_ou_limite": "Boutons Enregistrer présents. Annuler existe sur suppression/restauration/purge mais manque sur les formulaires du profil."
+  },
+  {
+    "id": "06-P1",
+    "theme": "Formulaire",
+    "page_pdf": 20,
+    "type": "piège",
+    "point": "Validation côté client seulement",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "HTTP : langue non autorisée et ancien mot de passe erroné refusés par le serveur ; POST sans CSRF renvoie 403."
+  },
+  {
+    "id": "06-P2",
+    "theme": "Formulaire",
+    "page_pdf": 20,
+    "type": "piège",
+    "point": "Message d'erreur vague",
+    "verdict": "OK POUR LA VALIDATION",
+    "preuve_ou_limite": "Messages exploitables pour champs invalides et mot de passe. Message technique remplacé par erreur compréhensible et référence ; le caractère générique de la connexion protège les comptes."
+  },
+  {
+    "id": "06-P3",
+    "theme": "Formulaire",
+    "page_pdf": 20,
+    "type": "piège",
+    "point": "Double envoi du formulaire",
+    "verdict": "PARTIEL / À CORRIGER",
+    "preuve_ou_limite": "Le script bloque les doubles soumissions dans ses 5 tests JS, mais les balises feedback.js sans nonce sont incompatibles avec la CSP strict-dynamic. Confirmation de suppression à usage unique côté serveur ; pas de protection universelle de toutes les écritures."
+  },
+  {
+    "id": "06-P4",
+    "theme": "Formulaire",
+    "page_pdf": 20,
+    "type": "piège",
+    "point": "Saisie perdue après une erreur",
+    "verdict": "PIÈGE PRÉSENT",
+    "preuve_ou_limite": "HTTP /profil : nom=NomSaisiNonConserve et langue invalide -> 422, puis le champ nom reprend le nom enregistré. ProfileController.php:50-63,95-97 recharge la base. Les mots de passe doivent, eux, rester vides."
+  },
+  {
+    "id": "06-P5",
+    "theme": "Formulaire",
+    "page_pdf": 20,
+    "type": "piège",
+    "point": "Trop de champs d'un coup",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Profil/préférences et changement de mot de passe sont séparés ; formulaires de petite taille, sans écran surchargé."
+  },
+  {
+    "id": "07-E1",
+    "theme": "Suppression",
+    "page_pdf": 22,
+    "type": "élément typique",
+    "point": "Confirmation",
+    "verdict": "OK",
+    "preuve_ou_limite": "Page GET de confirmation sans mutation ; POST avec CSRF et confirmation temporaire ; tests PHPUnit et parcours HTTP."
+  },
+  {
+    "id": "07-E2",
+    "theme": "Suppression",
+    "page_pdf": 22,
+    "type": "élément typique",
+    "point": "Suppression logique",
+    "verdict": "OK",
+    "preuve_ou_limite": "Table ticket_corbeille masque les tickets sans détruire leur contenu ; exclusion commune des listes/détails/tableau de bord."
+  },
+  {
+    "id": "07-E3",
+    "theme": "Suppression",
+    "page_pdf": 22,
+    "type": "élément typique",
+    "point": "Suppression définitive",
+    "verdict": "OK",
+    "preuve_ou_limite": "Purge explicite avec numéro de ticket ; scénario HTTP suppression -> restauration -> suppression -> purge réussi."
+  },
+  {
+    "id": "07-E4",
+    "theme": "Suppression",
+    "page_pdf": 22,
+    "type": "élément typique",
+    "point": "Corbeille",
+    "verdict": "OK",
+    "preuve_ou_limite": "Écran /corbeille et actions de restauration/purge ; réservé admin."
+  },
+  {
+    "id": "07-E5",
+    "theme": "Suppression",
+    "page_pdf": 22,
+    "type": "élément typique",
+    "point": "Journal de l'action",
+    "verdict": "OK",
+    "preuve_ou_limite": "Journal horodaté avec acteur/action/ticket ; vérification HTTP de la trace après purge."
+  },
+  {
+    "id": "07-P1",
+    "theme": "Suppression",
+    "page_pdf": 23,
+    "type": "piège",
+    "point": "Aucune confirmation",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Confirmation liée au compte, au ticket et à l’action ; expiration de 15 minutes et rejet des confirmations rejouées testés."
+  },
+  {
+    "id": "07-P2",
+    "theme": "Suppression",
+    "page_pdf": 23,
+    "type": "piège",
+    "point": "Données liées orphelines",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Tests SQLite : clés étrangères, vérification PRAGMA foreign_key_check, purge connue et blocage d’une dépendance inconnue."
+  },
+  {
+    "id": "07-P3",
+    "theme": "Suppression",
+    "page_pdf": 23,
+    "type": "piège",
+    "point": "Cascade mal maîtrisée",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Transactions : historique et ticket effacés explicitement ; dépendance inconnue empêche la purge et provoque un rollback testé."
+  },
+  {
+    "id": "07-P4",
+    "theme": "Suppression",
+    "page_pdf": 23,
+    "type": "piège",
+    "point": "Suppression sans contrôle de droit",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Route admin et recontrôle dans TicketTrash::apply ; employé rejeté même sur son propre ticket."
+  },
+  {
+    "id": "07-P5",
+    "theme": "Suppression",
+    "page_pdf": 23,
+    "type": "piège",
+    "point": "Restauration impossible",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Restauration HTTP réussie ; tests prouvent conservation du contenu et de l’historique. Après purge confirmée, restauration indisponible par définition."
+  },
+  {
+    "id": "08-E1",
+    "theme": "Tableau de bord",
+    "page_pdf": 25,
+    "type": "élément typique",
+    "point": "Indicateurs clés",
+    "verdict": "OK",
+    "preuve_ou_limite": "Trois indicateurs : tickets créés, non résolus, résolus ; vérification HTTP du nombre de rubriques."
+  },
+  {
+    "id": "08-E2",
+    "theme": "Tableau de bord",
+    "page_pdf": 25,
+    "type": "élément typique",
+    "point": "Graphiques",
+    "verdict": "OK",
+    "preuve_ou_limite": "Barres SVG par statut et priorité avec libellés et valeurs textuelles ; aucune dépendance JS/CSS pour les graphiques."
+  },
+  {
+    "id": "08-E3",
+    "theme": "Tableau de bord",
+    "page_pdf": 25,
+    "type": "élément typique",
+    "point": "Période choisie",
+    "verdict": "OK",
+    "preuve_ou_limite": "Dates de début/fin incluses, 30 jours par défaut, 366 jours maximum ; validation testée."
+  },
+  {
+    "id": "08-E4",
+    "theme": "Tableau de bord",
+    "page_pdf": 25,
+    "type": "élément typique",
+    "point": "Alertes",
+    "verdict": "OK",
+    "preuve_ou_limite": "Priorité haute/critique non résolue, liens filtrés vers les tickets ; masquage selon préférence enregistré et testé en HTTP."
+  },
+  {
+    "id": "08-E5",
+    "theme": "Tableau de bord",
+    "page_pdf": 25,
+    "type": "élément typique",
+    "point": "Raccourcis vers les actions",
+    "verdict": "OK",
+    "preuve_ou_limite": "Tickets de la période, utilisateurs/corbeille/journal pour admin et profil dans le menu."
+  },
+  {
+    "id": "08-P1",
+    "theme": "Tableau de bord",
+    "page_pdf": 26,
+    "type": "piège",
+    "point": "Trop d'indicateurs",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Trois chiffres principaux seulement."
+  },
+  {
+    "id": "08-P2",
+    "theme": "Tableau de bord",
+    "page_pdf": 26,
+    "type": "piège",
+    "point": "Chiffres sans date ni source",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Dates, source, périmètre de visibilité et heure du calcul affichés ; statut actuel distingué de l’état historique."
+  },
+  {
+    "id": "08-P3",
+    "theme": "Tableau de bord",
+    "page_pdf": 26,
+    "type": "piège",
+    "point": "Calculs lourds à chaque ouverture",
+    "verdict": "OK DANS LE TEST DE CHARGE",
+    "preuve_ou_limite": "Une requête agrégée sans descriptions/historiques ; index de dates et utilisateur. En mémoire, 100 000 tickets agrégés en environ 96 ms. Résultat local ponctuel, pas une garantie en charge concurrente."
+  },
+  {
+    "id": "08-P4",
+    "theme": "Tableau de bord",
+    "page_pdf": 26,
+    "type": "piège",
+    "point": "Graphique inadapté aux données",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Comparaisons de catégories/statuts avec barres et échelle commune ; chiffres visibles sans couleur."
+  },
+  {
+    "id": "08-P5",
+    "theme": "Tableau de bord",
+    "page_pdf": 26,
+    "type": "piège",
+    "point": "Totaux différents de ceux des listes",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "DashboardTest compare agrégats, comptage, listes et filtres par rôle ; même exclusion de la corbeille. Test de charge : total liste = total tableau de bord = 100 000."
+  },
+  {
+    "id": "09-E1",
+    "theme": "Profil et paramètres",
+    "page_pdf": 28,
+    "type": "élément typique",
+    "point": "Informations personnelles",
+    "verdict": "OK",
+    "preuve_ou_limite": "Nom/prénom modifiables ; rôle et e-mail affichés en lecture seule."
+  },
+  {
+    "id": "09-E2",
+    "theme": "Profil et paramètres",
+    "page_pdf": 28,
+    "type": "élément typique",
+    "point": "Changement de mot de passe",
+    "verdict": "OK",
+    "preuve_ou_limite": "Ancien mot de passe requis, nouveau + confirmation ; hashage, renouvellement session et révocation des liens de reset testés."
+  },
+  {
+    "id": "09-E3",
+    "theme": "Profil et paramètres",
+    "page_pdf": 28,
+    "type": "élément typique",
+    "point": "Préférences",
+    "verdict": "OK",
+    "preuve_ou_limite": "Préférences stockées dans utilisateur_preferences ; valeur par défaut si aucune préférence enregistrée."
+  },
+  {
+    "id": "09-E4",
+    "theme": "Profil et paramètres",
+    "page_pdf": 28,
+    "type": "élément typique",
+    "point": "Langue",
+    "verdict": "PARTIEL",
+    "preuve_ou_limite": "Choix français/anglais persistant mais ne traduit que la page profil. Tableau de bord et autres pages restent en français ; limite explicitement annoncée dans l’interface."
+  },
+  {
+    "id": "09-E5",
+    "theme": "Profil et paramètres",
+    "page_pdf": 28,
+    "type": "élément typique",
+    "point": "Notifications",
+    "verdict": "OK DANS LE PÉRIMÈTRE ANNONCÉ",
+    "preuve_ou_limite": "Activation/désactivation des alertes prioritaires du tableau de bord. Il ne s’agit pas d’un service de notifications par e-mail/push ; l’interface le précise."
+  },
+  {
+    "id": "09-P1",
+    "theme": "Profil et paramètres",
+    "page_pdf": 29,
+    "type": "piège",
+    "point": "Mot de passe changé sans vérifier l'ancien",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Ancien mot de passe erroné -> 422 ; tests : hash et jeton de reset inchangés. Vérification par password_verify avant UPDATE conditionnel."
+  },
+  {
+    "id": "09-P2",
+    "theme": "Profil et paramètres",
+    "page_pdf": 29,
+    "type": "piège",
+    "point": "Rôle modifiable depuis le profil",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Pas de champ rôle modifiable et serveur n’écrit jamais le rôle ; POST forgé vérifié en HTTP."
+  },
+  {
+    "id": "09-P3",
+    "theme": "Profil et paramètres",
+    "page_pdf": 29,
+    "type": "piège",
+    "point": "Préférences perdues à la déconnexion",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "HTTP : déconnexion/reconnexion, langue et notifications conservées en base."
+  },
+  {
+    "id": "09-P4",
+    "theme": "Profil et paramètres",
+    "page_pdf": 29,
+    "type": "piège",
+    "point": "E-mail modifié sans vérification",
+    "verdict": "ÉVITÉ PAR LECTURE SEULE",
+    "preuve_ou_limite": "E-mail non modifiable sur le profil, même par POST forgé ; aucune procédure de changement d’adresse n’est proposée. La vérification de compte existe séparément."
+  },
+  {
+    "id": "09-P5",
+    "theme": "Profil et paramètres",
+    "page_pdf": 29,
+    "type": "piège",
+    "point": "Paramètres éparpillés",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Informations, préférences et changement de mot de passe regroupés sur /profil."
+  },
+  {
+    "id": "10-E1",
+    "theme": "Retour utilisateur",
+    "page_pdf": 31,
+    "type": "élément typique",
+    "point": "Message de succès",
+    "verdict": "OK",
+    "preuve_ou_limite": "Notifications de succès visibles après connexion/déconnexion, changement de statut, profil et actions de corbeille ; HTTP et tests de consommation unique."
+  },
+  {
+    "id": "10-E2",
+    "theme": "Retour utilisateur",
+    "page_pdf": 31,
+    "type": "élément typique",
+    "point": "Message d'erreur",
+    "verdict": "OK",
+    "preuve_ou_limite": "Erreurs métier explicites, pages 403/404 et page 500 sans détails SQL ; erreur provoquée uniquement dans la base jetable et rollback vérifié."
+  },
+  {
+    "id": "10-E3",
+    "theme": "Retour utilisateur",
+    "page_pdf": 31,
+    "type": "élément typique",
+    "point": "Indicateur de chargement",
+    "verdict": "PARTIEL / À CORRIGER",
+    "preuve_ou_limite": "Progression indéterminée et texte de chargement dans public/js/feedback.js. Tests JS passent, mais script sans nonce face à strict-dynamic dans les réponses HTTP : fonctionnalité non validable comme opérationnelle avec la CSP actuelle."
+  },
+  {
+    "id": "10-E4",
+    "theme": "Retour utilisateur",
+    "page_pdf": 31,
+    "type": "élément typique",
+    "point": "État « liste vide »",
+    "verdict": "OK",
+    "preuve_ou_limite": "Messages de listes vides et liens utiles, y compris historique et absence de données de tableau de bord."
+  },
+  {
+    "id": "10-E5",
+    "theme": "Retour utilisateur",
+    "page_pdf": 31,
+    "type": "élément typique",
+    "point": "Notifications",
+    "verdict": "PARTIEL",
+    "preuve_ou_limite": "Succès visibles et persistants. Le bouton de fermeture manuelle dépend du même script bloqué par la CSP."
+  },
+  {
+    "id": "10-P1",
+    "theme": "Retour utilisateur",
+    "page_pdf": 32,
+    "type": "piège",
+    "point": "Erreur technique affichée telle quelle",
+    "verdict": "ÉVITÉ SUR LES REQUÊTES TESTÉES",
+    "preuve_ou_limite": "Erreur SQL contrôlée -> HTTP 500, message utilisateur et référence, sans SQLSTATE ni valeur technique injectée. Logs serveur séparés."
+  },
+  {
+    "id": "10-P2",
+    "theme": "Retour utilisateur",
+    "page_pdf": 32,
+    "type": "piège",
+    "point": "Chargement sans fin",
+    "verdict": "PARTIEL",
+    "preuve_ou_limite": "Arrêt visuel après 15 secondes testé avec temporisateurs simulés ; aucune relance automatique. Son exécution dans l’application reste empêchée par l’incompatibilité CSP ; aucun chargement infini observé en navigation réelle, navigateur indisponible."
+  },
+  {
+    "id": "10-P3",
+    "theme": "Retour utilisateur",
+    "page_pdf": 32,
+    "type": "piège",
+    "point": "Message qui disparaît trop vite",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Aucun délai d’auto-fermeture des notifications ; elles restent sur la page jusqu’à fermeture ou navigation. La consommation au prochain affichage est intentionnelle."
+  },
+  {
+    "id": "10-P4",
+    "theme": "Retour utilisateur",
+    "page_pdf": 32,
+    "type": "piège",
+    "point": "Couleur seule pour signaler",
+    "verdict": "ÉVITÉ",
+    "preuve_ou_limite": "Libellés Succès / Erreur / Information et rôles ARIA, sans dépendre d’un code couleur ; écrans actifs inspectés sans CSS."
+  },
+  {
+    "id": "10-P5",
+    "theme": "Retour utilisateur",
+    "page_pdf": 32,
+    "type": "piège",
+    "point": "Aucun retour après une action",
+    "verdict": "OK SUR LES ACTIONS TESTÉES",
+    "preuve_ou_limite": "Retours après sauvegarde du profil/statut, mot de passe, connexion/déconnexion et opérations de corbeille. Réception réelle de mails non testée ; panne SMTP actuellement journalisée sans retour spécifique au demandeur."
+  }
+]

@@ -1,4 +1,9 @@
-<?php require __DIR__ . '/layouts/header.php'; ?>
+<?php
+/**
+ * @var array<string,mixed> $user
+ * @var bool $estAdmin
+ */
+ require __DIR__ . '/layouts/header.php'; ?>
 
 <h2>
     Bienvenue <?= htmlspecialchars($user['prenom']) ?>

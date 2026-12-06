@@ -1,9 +1,16 @@
 <?php
+/**
+ * @var \flight\Engine $app
+ * @var \flight\net\Router $router
+ * @var \flight\Session $session
+ */
 
 use App\Controller\HomeController;
+use App\Controller\ProfileController;
 use App\Controller\AuthController;
 use App\Controller\UtilisateurController;
 use App\Controller\TicketController;
+use App\Controller\TicketTrashController;
 
 
 use App\Middleware\SecurityHeadersMiddleware;
@@ -22,10 +29,10 @@ $app->map('notFound', function () use ($app, $session) {
     $user = $session->get('utilisateur');
 
     $estAdmin = $user
-        ? $app->make(Role::class)->estAdmin((int) $user['id'])
+        ? $app->__call('make', [Role::class])->estAdmin((int) $user['id'])
         : false;
 
-    $app->make(SecurityHeadersMiddleware::class)->before([]);
+    $app->__call('make', [SecurityHeadersMiddleware::class])->before([]);
 
     $app->response()->clearBody();
     $app->response()->status(404);
@@ -45,9 +52,7 @@ $app->map('notFound', function () use ($app, $session) {
 
 $app->before('start', function () use ($app) {
 
-    $app->make(
-        SecurityHeadersMiddleware::class
-    )->before([]);
+    $app->__call('make', [SecurityHeadersMiddleware::class])->before([]);
 
 });
 
@@ -76,6 +81,8 @@ $router->group('', function (Router $router) {
     $router->group('', function (Router $router) {
 
         $router->get('/', [HomeController::class, 'index']);
+        $router->get('/profil', [ProfileController::class, 'index']);
+        $router->post('/profil', [ProfileController::class, 'save']);
 
         $router->post('/logout', [AuthController::class, 'logout']);
 
@@ -86,6 +93,11 @@ $router->group('', function (Router $router) {
 
         // Routes administrateur
         $router->group('', function (Router $router) {
+
+            $router->get('/corbeille', [TicketTrashController::class, 'index']);
+            $router->get('/journal-suppressions', [TicketTrashController::class, 'journal']);
+            $router->get('/tickets/@id:[0-9]+/@action:suppression|restauration|purge', [TicketTrashController::class, 'confirm']);
+            $router->post('/tickets/@id:[0-9]+/@action:suppression|restauration|purge', [TicketTrashController::class, 'execute']);
 
             $router->get('/utilisateurs', [
                 UtilisateurController::class, 'index'

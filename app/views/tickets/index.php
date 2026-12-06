@@ -1,4 +1,17 @@
-<?php require __DIR__ . '/../layouts/header.php'; ?>
+<?php
+/**
+ * @var array<string,mixed> $parametres
+ * @var bool $estAdmin
+ * @var list<array<string,mixed>> $categories
+ * @var list<array<string,mixed>> $statuts
+ * @var list<array<string,mixed>> $priorites
+ * @var list<array<string,mixed>> $tickets
+ * @var int $total
+ * @var int $page
+ * @var int $limite
+ * @var int $nombrePages
+ */
+require __DIR__ . '/../layouts/header.php'; ?>
 
 <?php
 
@@ -37,6 +50,10 @@ $fleche = function (string $colonne) use ($parametres): string {
 
 <form action="/tickets" method="GET">
 
+    <label>Du <input type="date" name="debut" value="<?= htmlspecialchars($parametres['debut'] ?? '') ?>"></label>
+    <label>Au <input type="date" name="fin" value="<?= htmlspecialchars($parametres['fin'] ?? '') ?>"></label>
+    <label><input type="checkbox" name="attention" value="1" <?= $parametres['attention'] === '1' ? 'checked' : '' ?>> Priorité haute ou critique, non résolus</label>
+    <p>Période basée sur la date de création des tickets, bornes incluses.</p>
     <label>Recherche :</label>
 
     <input type="search"
@@ -107,7 +124,8 @@ $fleche = function (string $colonne) use ($parametres): string {
 
 <?php if (empty($tickets)): ?>
 
-    <p>Aucun ticket ne correspond à votre recherche.</p>
+    <p role="status">Aucun ticket ne correspond à votre recherche.</p>
+    <p><a href="/tickets">Réinitialiser les filtres</a></p>
 
 <?php else: ?>
 

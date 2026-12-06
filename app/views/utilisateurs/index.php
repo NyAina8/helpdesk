@@ -1,7 +1,15 @@
-<?php require __DIR__ . '/../layouts/header.php'; ?>
+<?php
+/**
+ * @var list<array<string,mixed>> $utilisateurs
+ */
+ require __DIR__ . '/../layouts/header.php'; ?>
 
 <h2>Liste des utilisateurs</h2>
 
+<?php if (empty($utilisateurs)): ?>
+<p role="status">Aucun utilisateur à afficher.</p>
+<p><a href="/">Retour au tableau de bord</a></p>
+<?php else: ?>
 <table border="1">
     <thead>
         <tr>
@@ -25,5 +33,6 @@
         <?php endforeach; ?>
     </tbody>
 </table>
+<?php endif; ?>
 
 <?php require __DIR__ . '/../layouts/footer.php'; ?>

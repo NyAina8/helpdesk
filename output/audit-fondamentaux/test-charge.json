@@ -1,0 +1,11 @@
+{
+  "count_ms": 10.59,
+  "page_ms": 29.87,
+  "page_size": 5,
+  "first_title": "Ticket 000001",
+  "search_count_ms": 638.9,
+  "search_count": 1,
+  "dashboard_ms": 95.66,
+  "dashboard_total": 100000,
+  "total": 100000
+}

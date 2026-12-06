@@ -1,0 +1,8 @@
+PHPUnit 9.6.39 by Sebastian Bergmann and contributors.
+
+....................HelpDesk error 2e359a4c4c0e: PDOException at /Users/mac/Downloads/helpdesk/tests/Unit/FeedbackTest.php:72
+...........................................   63 / 63 (100%)
+
+Time: 00:02.739, Memory: 14.00 MB
+
+OK (63 tests, 447 assertions)

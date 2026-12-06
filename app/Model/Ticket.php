@@ -13,6 +13,7 @@ class Ticket
         private SimplePdo $db
     ) {}
 
+    /** @return array<string,mixed>|null */
     public function findById(int $id): ?array
     {
         $sql = "SELECT
@@ -36,7 +37,8 @@ class Ticket
                     ON p.id_priorite = t.id_priorite
                 JOIN utilisateur u
                     ON u.id_utilisateur = t.id_utilisateur
-                WHERE t.id_ticket = :id";
+                WHERE t.id_ticket = :id
+                AND NOT EXISTS (SELECT 1 FROM ticket_corbeille corbeille WHERE corbeille.id_ticket = t.id_ticket)";
 
         $stmt = $this->db->prepare($sql);
 
@@ -70,12 +72,16 @@ class Ticket
         return "LOWER($expression)";
     }
 
+    /**
+     * @param array<string,mixed> $filtres
+     * @return array{string,array<string,int|string>}
+     */
     private function construireFiltres(
         int $idUtilisateur,
         bool $estAdmin,
         array $filtres
     ): array {
-        $conditions = [];
+        $conditions = ['NOT EXISTS (SELECT 1 FROM ticket_corbeille corbeille WHERE corbeille.id_ticket = t.id_ticket)'];
         $params = [];
 
         if (!$estAdmin) {
@@ -113,13 +119,23 @@ class Ticket
             }
         }
 
-        $where = empty($conditions)
-            ? ''
-            : ' WHERE ' . implode(' AND ', $conditions);
+        if (!empty($filtres['debut']) && !empty($filtres['fin'])) {
+            $period = \App\Utils\TicketPeriod::parse($filtres['debut'], $filtres['fin']);
+            $conditions[] = 't.date_creation >= :debut AND t.date_creation < :fin';
+            $params['debut'] = $period['debut'] . ' 00:00:00';
+            $params['fin'] = (new \DateTimeImmutable($period['fin']))->modify('+1 day')->format('Y-m-d') . ' 00:00:00';
+        }
+        if (($filtres['attention'] ?? '') === '1') {
+            $conditions[] = "t.id_priorite IN (SELECT id_priorite FROM priorite WHERE niveau >= 3)
+                AND t.id_statut IN (SELECT id_statut FROM statut WHERE libelle <> 'Résolu')";
+        }
+
+        $where = ' WHERE ' . implode(' AND ', $conditions);
 
         return [$where, $params];
     }
 
+    /** @param array<string,mixed> $filtres */
     public function compter(
         int $idUtilisateur,
         bool $estAdmin,
@@ -140,6 +156,10 @@ class Ticket
         return (int) $stmt->fetchColumn();
     }
 
+    /**
+     * @param array<string,mixed> $filtres
+     * @return list<array<string,mixed>>
+     */
     public function lister(
         int $idUtilisateur,
         bool $estAdmin,
@@ -208,27 +228,51 @@ class Ticket
         return $stmt->fetchAll();
     }
 
+    /**
+     * One aggregate query; no ticket bodies or histories are loaded.
+     * @param array{debut:string,fin:string} $period
+     * @return list<array<string,mixed>>
+     */
+    public function dashboard(int $userId, bool $admin, array $period): array
+    {
+        [$where, $params] = $this->construireFiltres($userId, $admin, $period);
+        $stmt = $this->db->prepare("SELECT s.id_statut, s.libelle AS statut,
+            p.id_priorite, p.libelle AS priorite, p.niveau, COUNT(*) AS total
+            FROM ticket t
+            JOIN statut s ON s.id_statut = t.id_statut
+            JOIN priorite p ON p.id_priorite = t.id_priorite
+            $where
+            GROUP BY s.id_statut, s.libelle, p.id_priorite, p.libelle, p.niveau
+            ORDER BY s.id_statut, p.niveau");
+        $stmt->execute($params);
+        return $stmt->fetchAll();
+    }
+
+    /** @return list<array<string,mixed>> */
     public function getCategories(): array
     {
-        return $this->db->query(
-            "SELECT * FROM categorie ORDER BY libelle"
-        )->fetchAll();
+        $stmt = $this->db->prepare("SELECT * FROM categorie ORDER BY libelle");
+        $stmt->execute();
+        return $stmt->fetchAll();
     }
 
+    /** @return list<array<string,mixed>> */
     public function getStatuts(): array
     {
-        return $this->db->query(
-            "SELECT * FROM statut ORDER BY id_statut"
-        )->fetchAll();
+        $stmt = $this->db->prepare("SELECT * FROM statut ORDER BY id_statut");
+        $stmt->execute();
+        return $stmt->fetchAll();
     }
 
+    /** @return list<array<string,mixed>> */
     public function getPriorites(): array
     {
-        return $this->db->query(
-            "SELECT * FROM priorite ORDER BY niveau"
-        )->fetchAll();
+        $stmt = $this->db->prepare("SELECT * FROM priorite ORDER BY niveau");
+        $stmt->execute();
+        return $stmt->fetchAll();
     }
 
+    /** @return list<array<string,mixed>> */
     public function getHistorique(int $idTicket): array
     {
         $sql = "SELECT

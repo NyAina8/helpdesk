@@ -1,3 +1,8 @@
+<?php
+/**
+ * @var string $csrf_token
+ */
+?>
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -5,18 +10,19 @@
     <title>Connexion - HelpDesk</title>
 </head>
 <body>
+    <?= $feedback_html ?? '' ?>
 
     <h1>HelpDesk</h1>
     <h2>Connexion</h2>
 
     <?php if (isset($erreur)): ?>
-        <p style="color: red;">
+        <p role="alert"><strong>Erreur :</strong>
             <?= htmlspecialchars($erreur) ?>
         </p>
     <?php endif; ?>
 
     <?php if (isset($succes)): ?>
-        <p style="color: green;">
+        <p role="status"><strong>Succès :</strong>
             <?= htmlspecialchars($succes) ?>
         </p>
     <?php endif; ?>
@@ -54,5 +60,8 @@
 
     <p><a href="/register">Créer un compte</a></p>
 
+<?php if (isset($feedback_script_url)): ?>
+<script src="<?= htmlspecialchars($feedback_script_url) ?>" defer></script>
+<?php endif; ?>
 </body>
 </html>

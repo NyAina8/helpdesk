@@ -15,6 +15,7 @@ class Utilisateur
         $this->db = $db;
     }
 
+    /** @return array<string,mixed>|null */
     public function findByEmail(string $email): ?array
     {
         $sql = "SELECT * FROM utilisateur

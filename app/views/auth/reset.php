@@ -1,3 +1,9 @@
+<?php
+/**
+ * @var string $csrf_token
+ * @var string $token
+ */
+?>
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -6,11 +12,12 @@
     <title>Réinitialisation - HelpDesk</title>
 </head>
 <body>
+    <?= $feedback_html ?? '' ?>
 
     <h1>Nouveau mot de passe</h1>
 
     <?php if (isset($erreur)): ?>
-        <p style="color: red;">
+        <p role="alert"><strong>Erreur :</strong>
             <?= htmlspecialchars($erreur) ?>
         </p>
     <?php endif; ?>
@@ -40,5 +47,8 @@
 
     <p><a href="/login">Retour à la connexion</a></p>
 
+<?php if (isset($feedback_script_url)): ?>
+<script src="<?= htmlspecialchars($feedback_script_url) ?>" defer></script>
+<?php endif; ?>
 </body>
 </html>

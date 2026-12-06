@@ -4,7 +4,7 @@
  * Services + Dice DI wiring.
  *
  * Bootstrap (web) provides:
- *   @var \flight\Engine<object> $app
+ *   @var \flight\Engine $app
  *   @var \App\Utils\Config      $config
  *   @var string                 $projectRoot
  *   @var string                 $ds
@@ -103,6 +103,33 @@ if (PHP_SAPI === 'cli') {
 }
 $session = new Session($sessionOptions);
 
+$feedback = new \App\Utils\Feedback($session);
+$twig->addGlobal('feedback', $feedback);
+// Native PHP pages and new Twig pages share the same escaped notification fragment.
+$app->before('render', function () use ($app, $twig) {
+    $app->response()->header('Cache-Control', 'no-store');
+    $app->view()->set('feedback_html', $twig->render('partials/feedback.twig'));
+});
+$app->view()->set('feedback_script_url', $config->baseUrl() . 'js/feedback.js');
+$errorPages = new \App\Controller\FeedbackController($app, $twig);
+$app->map('error', function (\Throwable $error) use ($errorPages, $app): void {
+    $errorPages->unexpected($error);
+    $app->response()->send();
+});
+$app->map('halt', function (int $code = 200, string $message = '', bool $actuallyExit = true) use ($errorPages, $app): void {
+    if ($code >= 400) {
+        $errorPages->show($code, $message);
+    } else {
+        $app->response()->clearBody();
+        $app->response()->status($code);
+        $app->response()->write($message);
+    }
+    $app->response()->send();
+    if ($actuallyExit) {
+        exit;
+    }
+});
+
 // ---------------------------------------------------------------------------
 // Dice + Engine substitutions (required — see Flight DI docs)
 // ---------------------------------------------------------------------------
@@ -114,6 +141,7 @@ $substitutions = [
     Config::class => $config,
     Environment::class => $twig,
     Session::class => $session,
+    \App\Utils\Feedback::class => $feedback,
 ];
 
 if ($db instanceof SimplePdo) {
@@ -128,6 +156,8 @@ $container = $container->addRule('*', [
 $container = $container->addRule(Config::class, ['shared' => true]);
 $container = $container->addRule(Environment::class, ['shared' => true]);
 $container = $container->addRule(Session::class, ['shared' => true]);
+$container = $container->addRule(\App\Utils\Feedback::class, ['shared' => true]);
+$container = $container->addRule(\App\Utils\Profile::class, ['shared' => true]);
 if ($db instanceof SimplePdo) {
     $container = $container->addRule(SimplePdo::class, ['shared' => true]);
 }
@@ -141,7 +171,6 @@ $app->map('make', function ($class, $params = []) use ($container) {
     return $container->create($class, $params);
 });
 
-$app->view()->set(
-    'csrf_token',
-    $container->create(\App\Utils\Csrf::class)->token()
-);
+/** @var \App\Utils\Csrf $csrf */
+$csrf = $container->create(\App\Utils\Csrf::class);
+$app->view()->set('csrf_token', $csrf->token());

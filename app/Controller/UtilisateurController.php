@@ -27,7 +27,9 @@ class UtilisateurController
                 JOIN role r ON r.id_role = u.id_role
                 ORDER BY u.nom, u.prenom";
 
-        $utilisateurs = $this->db->query($sql)->fetchAll();
+        $statement = $this->db->prepare($sql);
+        $statement->execute();
+        $utilisateurs = $statement->fetchAll();
 
         $this->app->render('utilisateurs/index.php', [
             'utilisateurs' => $utilisateurs,

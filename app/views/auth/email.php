@@ -1,3 +1,9 @@
+<?php
+/**
+ * @var bool $verification
+ * @var string $csrf_token
+ */
+?>
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -5,6 +11,7 @@
     <title>HelpDesk</title>
 </head>
 <body>
+    <?= $feedback_html ?? '' ?>
 
     <h1>HelpDesk</h1>
 
@@ -15,7 +22,7 @@
     </h2>
 
     <?php if (isset($message)): ?>
-        <p><?= htmlspecialchars($message) ?></p>
+        <p role="status"><strong>Information :</strong> <?= htmlspecialchars($message) ?></p>
     <?php endif; ?>
 
     <form method="POST"
@@ -35,5 +42,8 @@
 
     <p><a href="/login">Retour à la connexion</a></p>
 
+<?php if (isset($feedback_script_url)): ?>
+<script src="<?= htmlspecialchars($feedback_script_url) ?>" defer></script>
+<?php endif; ?>
 </body>
 </html>

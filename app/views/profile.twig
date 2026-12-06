@@ -1,0 +1,62 @@
+{% extends 'layout.twig' %}
+{% set en = profile.langue == 'en' %}
+{% block language %}{{ profile.langue }}{% endblock %}
+{% block styles %}{% endblock %}
+{% block title %}{{ en ? 'Profile and settings' : 'Profil et paramètres' }} — HelpDesk{% endblock %}
+{% block header %}
+<header>
+    <strong>HelpDesk</strong>
+    <nav aria-label="{{ en ? 'Main navigation' : 'Navigation principale' }}">
+        <a href="{{ base_url }}">{{ en ? 'Dashboard' : 'Tableau de bord' }}</a>
+        <a href="{{ base_url }}tickets">Tickets</a>
+        <a href="{{ base_url }}profil">{{ en ? 'Profile and settings' : 'Profil et paramètres' }}</a>
+    </nav>
+    <form action="{{ base_url }}logout" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit">{{ en ? 'Log out' : 'Se déconnecter' }}</button>
+    </form>
+</header>
+{% endblock %}
+{% block body %}
+<h1>{{ en ? 'Profile and settings' : 'Profil et paramètres' }}</h1>
+{% if error %}<p role="alert"><strong>{{ en ? 'Error:' : 'Erreur :' }}</strong> {{ error }}</p>{% endif %}
+{% if notice == 'password' %}<p role="status"><strong>{{ en ? 'Success:' : 'Succès :' }}</strong> {{ en ? 'Password updated.' : 'Mot de passe modifié.' }}</p>
+{% elseif notice == 'profile' %}<p role="status"><strong>{{ en ? 'Success:' : 'Succès :' }}</strong> {{ en ? 'Profile and preferences saved.' : 'Profil et préférences enregistrés.' }}</p>{% endif %}
+<form action="{{ base_url }}profil" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="action" value="profile">
+    <fieldset>
+        <legend>{{ en ? 'Personal information' : 'Informations personnelles' }}</legend>
+        <p><label>{{ en ? 'Last name' : 'Nom' }} <input name="nom" value="{{ profile.nom }}" required minlength="2" maxlength="100" autocomplete="family-name"></label></p>
+        <p><label>{{ en ? 'First name' : 'Prénom' }} <input name="prenom" value="{{ profile.prenom }}" required minlength="2" maxlength="100" autocomplete="given-name"></label></p>
+        <p>{{ en ? 'Email' : 'E-mail' }} : {{ profile.email }}</p>
+        <p>{{ en ? 'Your email is read-only here. Changing it requires a verification process.' : 'Votre e-mail est en lecture seule ici. Sa modification nécessite une procédure de vérification.' }}</p>
+        <p>{{ en ? 'Role (read-only)' : 'Rôle (non modifiable)' }} : {{ profile.role }}</p>
+    </fieldset>
+    <fieldset>
+        <legend>{{ en ? 'Preferences' : 'Préférences' }}</legend>
+        <p><label>{{ en ? 'Language of this profile page' : 'Langue de cette page profil' }}
+            <select name="langue">
+                <option value="fr" {{ profile.langue == 'fr' ? 'selected' : '' }}>Français</option>
+                <option value="en" {{ profile.langue == 'en' ? 'selected' : '' }}>English</option>
+            </select>
+        </label></p>
+        <p><label><input type="checkbox" name="notifications" value="1" {{ profile.notifications ? 'checked' : '' }}>
+            {{ en ? 'Show notifications (priority alerts) on the dashboard' : 'Afficher les notifications (alertes prioritaires) du tableau de bord' }}</label></p>
+        <p>{{ en ? 'These preferences are kept after logging out. This option does not send email notifications.' : 'Ces préférences sont conservées après déconnexion. Cette option ne déclenche pas de notifications par e-mail.' }}</p>
+    </fieldset>
+    <button type="submit">{{ en ? 'Save profile and preferences' : 'Enregistrer le profil et les préférences' }}</button>
+</form>
+<form action="{{ base_url }}profil" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="action" value="password">
+    <fieldset>
+        <legend>{{ en ? 'Change password' : 'Changement de mot de passe' }}</legend>
+        <p><label>{{ en ? 'Current password' : 'Ancien mot de passe' }} <input type="password" name="ancien" autocomplete="current-password" required></label></p>
+        <p><label>{{ en ? 'New password' : 'Nouveau mot de passe' }} <input type="password" name="nouveau" autocomplete="new-password" required minlength="8" maxlength="72"></label></p>
+        <p><label>{{ en ? 'Confirm new password' : 'Confirmer le nouveau mot de passe' }} <input type="password" name="confirmation" autocomplete="new-password" required minlength="8" maxlength="72"></label></p>
+        <p>{{ en ? '8 to 72 bytes. Your current password must be correct.' : '8 à 72 octets. Votre ancien mot de passe sera vérifié.' }}</p>
+        <button type="submit">{{ en ? 'Change password' : 'Modifier le mot de passe' }}</button>
+    </fieldset>
+</form>
+{% endblock %}

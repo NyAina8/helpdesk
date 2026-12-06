@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{% block language %}en{% endblock %}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}FlightPHP Skeleton{% endblock %}</title>
+    {% block styles %}
     <style nonce="{{ csp_nonce }}">
         :root {
             --bg: #0f1419;
@@ -54,9 +55,11 @@
             font-size: 0.9em;
         }
     </style>
+    {% endblock %}
     {% block head %}{% endblock %}
 </head>
 <body>
+    {% block header %}
     <header>
         <div class="brand">FlightPHP</div>
         <nav>
@@ -65,8 +68,11 @@
             <a href="{{ base_url }}api/posts">API</a>
         </nav>
     </header>
+    {% endblock %}
     <main>
+        {% include 'partials/feedback.twig' %}
         {% block body %}{% endblock %}
     </main>
+<script src="{{ base_url }}js/feedback.js" defer></script>
 </body>
 </html>

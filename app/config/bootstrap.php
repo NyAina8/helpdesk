@@ -84,4 +84,8 @@ require __DIR__ . $ds . 'services.php';
 $router = $app->router();
 require __DIR__ . $ds . 'routes.php';
 
-$app->start();
+try {
+    $app->start();
+} catch (\Throwable $error) {
+    $app->error($error);
+}

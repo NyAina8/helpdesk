@@ -51,6 +51,7 @@ class Jeton
         return $token;
     }
 
+    /** @return array<string,mixed>|null */
     public function trouver(string $token, string $type): ?array
     {
         $table = $this->table($type);
@@ -77,6 +78,9 @@ class Jeton
         ?string $motDePasse = null
     ): bool {
         $table = $this->table($type);
+        if ($type !== 'verification' && $motDePasse === null) {
+            return false;
+        }
 
         $this->db->beginTransaction();
 
@@ -121,7 +125,7 @@ class Jeton
                 $stmt->execute([
                     'id' => $id,
                     'mot_de_passe' => password_hash(
-                        $motDePasse,
+                        (string) $motDePasse,
                         PASSWORD_DEFAULT
                     )
                 ]);

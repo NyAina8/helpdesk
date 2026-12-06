@@ -1,0 +1,368 @@
+AUDIT DES FONDAMENTAUX DE L’APPLICATION HELPDESK
+Date : 6 décembre 2026
+Source : Besoins_fondamentaux_application.pdf, 33 pages, Rojo RABENANAHARY / ITUniversity.
+Périmètre : les 10 besoins, 50 éléments typiques et 50 pièges du PDF. Les questions pédagogiques servent de contexte ; elles ne sont pas des instructions de modifier l’application.
+
+CONCLUSION
+Les 10 familles de besoins sont représentées. Le projet n’est pas entièrement conforme à tous les points de la grille. Trois corrections concrètes ressortent : compatibilité CSP du script de retour utilisateur, conservation des champs du profil après erreur, et action Annuler sur les formulaires du profil. La pagination des utilisateurs, la langue limitée au profil et les fils d’Ariane incomplets sont des limites supplémentaires. Aucune API n’existe ; sa protection ne peut être démontrée. L’envoi/réception réel des e-mails reste à vérifier.
+
+MÉTHODE ET LIMITES
+- Aucun contrôleur, modèle, service, route, template ou paramètre applicatif modifié pendant cet audit. Pas de correction automatique.
+- Base SQLite jetable, comptes et tickets factices ; aucune modification des comptes/données réels. Serveur local temporaire arrêté en fin de test. Aucun e-mail envoyé.
+- Lecture des 33 pages du PDF ; extraction intégrale et rendu de pages pour vérification. Pas d’évaluation graphique/CSS de l’application.
+- Suite existante : 63 tests PHPUnit, 447 assertions, tous réussis. PHPStan niveau 8 : aucune erreur.
+- JavaScript isolé : 5 tests Node réussis (temporisateurs, double soumission, restauration après retour, validation, fermeture).
+- Parcours HTTP locaux : 78 contrôles, 73 résultats conformes au contrôle et 5 observations. Ces observations mêlent anomalies et limites de périmètre ; elles ne représentent pas cinq pannes équivalentes.
+- Pas de navigateur disponible dans l’environnement : les contrôles HTTP et le DOM HTML produit ne sont pas une validation visuelle réelle. L’incompatibilité CSP est établie à partir de l’en-tête et de la balise script, pas d’une console navigateur.
+- Réception de mails non testée. Aucun test de concurrence ou de production, ni mesure des 100 000 utilisateurs/historiques.
+
+ÉCARTS ET REPRODUCTIONS
+1. PRIORITÉ HAUTE : script de chargement et fermeture des notifications incompatible avec la CSP.
+   Réponse HTTP : script-src self + nonce + strict-dynamic. Balise : <script src="/js/feedback.js" defer></script>, sans nonce.
+   Sources : app/Middleware/SecurityHeadersMiddleware.php:39-40, app/views/layout.twig:76, app/views/layouts/footer.php:7, balises script des vues auth.
+   Effet : dans un navigateur appliquant strict-dynamic, cette balise n’est pas autorisée ; les tests JS isolés ne couvrent pas ce blocage.
+   Correction conseillée : transmettre le nonce existant aux balises script concernées et tester avec la CSP active, sans affaiblir la politique.
+2. PRIORITÉ NORMALE : saisie du profil perdue après erreur.
+   Envoyer un nouveau nom/prénom avec langue=invalid. Réponse 422 ; le formulaire réaffiche les anciennes valeurs de la base, pas la saisie.
+   Sources : app/Controller/ProfileController.php:50-63 et 95-97. Conserver les champs non sensibles soumis en cas d’erreur ; garder les mots de passe vides.
+3. PRIORITÉ NORMALE : Annuler absent des formulaires du profil.
+   Source : app/views/profile.twig:48-61. Ajouter un retour sans sauvegarde ou une réinitialisation clairement nommée. Annuler existe déjà pour la suppression.
+4. LIMITE : liste des utilisateurs chargée intégralement, sans pagination, recherche ni tri interactif.
+   Source : app/Controller/UtilisateurController.php:21-32. La liste principale des tickets dispose de toutes ces fonctions.
+5. LIMITE : la langue ne change que le profil ; fils d’Ariane non uniformes sur les vues Twig.
+   Ce ne sont pas des fonctions absentes partout ; leur portée est limitée. L’absence d’un fil d’Ariane sur l’accueil seul n’est pas une anomalie bloquante.
+6. À CLARIFIER AVEC LA GRILLE : aucune API applicative.
+   Si « routes d’API protégées » doit être démontré littéralement, il manque une API et ses tests d’autorisation. Ne pas ajouter de JWT par défaut : le PDF accepte une session.
+7. NON VALIDÉ : réception des e-mails de vérification et de réinitialisation.
+   Mailer vise 127.0.0.1:1025 ; les liens sont fixés à localhost:8000 dans AuthController.php:43-48. Une exception SMTP est seulement journalisée (:57-58), tandis que l’inscription affiche une confirmation de création. Le lien doit correspondre à l’adresse utilisée pour la démonstration.
+
+POINT HORS EXIGENCE EXPLICITE DU PDF
+Aucun écran de création de ticket trouvé (/tickets/nouveau -> 404). Les formulaires d’inscription et de profil démontrent le besoin Formulaire du PDF ; celui-ci n’exige pas explicitement un formulaire de création de ticket. Pour une démonstration complète du métier HelpDesk, ce flux serait néanmoins utile.
+
+CHARGE LOCALE : 100 000 TICKETS
+Comptage : 10.59 ms ; page SQL de 5 tickets triés : 29.87 ms ; recherche avec comptage : 638.90 ms ; agrégat tableau de bord : 95.66 ms.
+Total de liste et agrégat = 100 000 ; première ligne du tri global = Ticket 000001. SQLite en mémoire, une mesure ponctuelle locale, hors HTTP et hors concurrence. La recherche normalise le texte et coûte davantage ; aucun objectif de temps n’est fixé par le PDF.
+
+GRILLE EXHAUSTIVE : 100 POINTS
+OK / ÉVITÉ : preuve dans le code et/ou scénario nommé. PARTIEL : portée limitée ou vérification incomplète. PIÈGE PRÉSENT : anomalie reproduite. SANS OBJET : alternative non utilisée. Les distinctions sont précisées à chaque ligne.
+
+1. AUTHENTIFICATION (pages 4 et 5)
+Éléments typiques :
+[01-E1] Inscription — PARTIEL
+    Inscription présente, validation serveur et hashage. Création en base testée par HelpdeskMigrationTest. Réception réelle du mail non testée.
+[01-E2] Connexion et déconnexion — OK
+    HTTP : connexion employé/admin, déconnexion et confirmation de déconnexion réussies.
+[01-E3] Mot de passe oublié — PARTIEL
+    Écrans de demande et réinitialisation présents. Réinitialisation HTTP réussie avec jeton injecté dans la base jetable. Acheminement du mail non vérifié.
+[01-E4] Session ou jeton (JWT) — OK
+    Session serveur flightphp/session ; renouvellement à la connexion, expiration après 30 minutes d’inactivité dans SessionMiddleware. JWT non utilisé.
+[01-E5] Vérification de l'adresse e-mail — PARTIEL
+    Connexion du compte non vérifié refusée ; vérification par POST et jeton à usage unique testée en HTTP. Réception de l’e-mail non vérifiée.
+Pièges à éviter :
+[01-P1] Mot de passe en clair en base — ÉVITÉ
+    Utilisateur::create utilise password_hash ; login vérifie avec password_verify. Les tests de changement/reset vérifient le nouveau hash.
+[01-P2] Jeton sans date d'expiration — ÉVITÉ
+    Jeton : date_expiration et condition date_expiration > maintenant. Jeton expiré refusé en HTTP.
+[01-P3] Erreur trop précise (« e-mail inconnu ») — ÉVITÉ
+    HTTP : identifiant absent produit « Identifiants incorrects. » ; demandes de reset/vérification ont une réponse conditionnelle générique.
+[01-P4] Aucune limite de tentatives — ÉVITÉ
+    HTTP : après 5 échecs, « Trop de tentatives ». Fenêtre de 15 minutes dans TentativeConnexion.
+[01-P5] Secret JWT écrit dans le code — SANS OBJET
+    Pas de JWT dans cette application ; la session satisfait l’alternative « Session ou jeton (JWT) ».
+
+2. AUTORISATION (pages 7 et 8)
+Éléments typiques :
+[02-E1] Rôles (admin, utilisateur) — OK
+    Rôles ADMIN et EMPLOYE ; middleware AdminMiddleware et contrôle Role::estAdmin.
+[02-E2] Pages protégées — OK
+    HTTP : visiteur redirigé depuis /, /profil, /tickets, /utilisateurs, /corbeille, /journal-suppressions.
+[02-E3] Routes d'API protégées — ABSENT / SANS API
+    Aucune route d’API n’est exposée dans app/config/routes.php. La protection d’une API ne peut donc pas être démontrée. À ajouter si la grille impose explicitement une API.
+[02-E4] Droits par action — OK
+    HTTP et tests PHPUnit : employé interdit sur administration ; suppression, restauration, purge et changement de statut réservés aux administrateurs.
+[02-E5] Propriété des données — OK
+    HTTP : /tickets/12 appartenant à un autre employé renvoie 403 ; liste limitée aux 11 tickets du compte testé.
+Pièges à éviter :
+[02-P1] Contrôle uniquement côté interface — ÉVITÉ
+    Les permissions sont contrôlées dans les routes, contrôleurs et le service de suppression ; elles ne dépendent pas des boutons.
+[02-P2] Rôle envoyé par le client — ÉVITÉ
+    HTTP : id_role=1 et id_utilisateur=1 forgés dans le profil ignorés ; e-mail et rôle restent ceux du compte connecté.
+[02-P3] Route d'API oubliée — SANS OBJET
+    Pas d’API existante à oublier. Cela ne constitue pas un test positif d’autorisation d’API.
+[02-P4] Accès aux données d'autrui par l'id — ÉVITÉ
+    Accès direct à l’identifiant du ticket d’autrui refusé en HTTP.
+[02-P5] Trop de rôles à maintenir — ÉVITÉ
+    Deux rôles seulement dans les données de référence ; pas de multiplication inutile des rôles.
+
+3. NAVIGATION (pages 10 et 11)
+Éléments typiques :
+[03-E1] Menu principal — OK
+    Menus sur les pages actives : tableau de bord, tickets, profil ; options d’administration selon le rôle.
+[03-E2] Routes (une adresse par écran) — OK
+    Écrans accessibles par leurs URL ; vérification HTTP des 6 principales pages privées et des pages de connexion.
+[03-E3] Fil d'Ariane — PARTIEL
+    Fil d’Ariane dans les vues PHP (tickets, utilisateurs). Les nouvelles vues Twig profil/corbeille n’ont pas de fil d’Ariane. Son absence sur l’accueil seul n’est pas considérée comme un défaut bloquant.
+[03-E4] Page d'accueil — OK
+    / affiche le tableau de bord après connexion ; sinon redirection vers /login.
+[03-E5] Page 404 — OK
+    HTTP : URL inconnue et ticket inexistant renvoient 404 avec une page de retour.
+Pièges à éviter :
+[03-P1] Même menu pour tous les rôles — ÉVITÉ
+    Le menu principal et les raccourcis administratifs dépendent du rôle. Le profil a un menu commun, sans action administrative exposée.
+[03-P2] Aucun retour arrière possible — ÉVITÉ
+    Lien détail -> liste et menus de retour présents ; la confirmation de suppression offre Annuler.
+[03-P3] Liens morts — OK SUR PÉRIMÈTRE TESTÉ
+    Pages actives et liens liste/détail/retour, profil, corbeille et journal testés. Les anciens liens /posts et /api/posts du bloc de base ne sont pas affichés dans les écrans actifs qui le remplacent.
+[03-P4] État perdu au rafraîchissement — OK POUR LES LISTES
+    Filtres, tri, page et période conservés dans les URL ; test HTTP aller/retour. La perte de saisie après erreur de profil est traitée au besoin Formulaire.
+[03-P5] Trop de niveaux à traverser — ÉVITÉ
+    Accès direct depuis le menu aux écrans principaux ; consultation d’un détail depuis la liste sans hiérarchie profonde.
+
+4. LISTE (pages 13 et 14)
+Éléments typiques :
+[04-E1] Tableau ou cartes — OK
+    Tableaux de tickets, utilisateurs, corbeille et journal.
+[04-E2] Tri par colonne — OK SUR TICKETS
+    Liens de tri par ID, titre, demandeur pour admin, catégorie, statut, priorité et date ; ORDER BY avant LIMIT.
+[04-E3] Recherche — OK SUR TICKETS
+    Recherche GET sur titre/description ; recherche SQL testée à 100 000 tickets.
+[04-E4] Filtres — OK SUR TICKETS
+    Catégorie, statut, priorité, dates et alerte ; filtres transmis au comptage et à la liste.
+[04-E5] Pagination — PARTIEL
+    Tickets paginés par 5, corbeille/journal par 20. La liste des utilisateurs ne possède pas de pagination.
+Pièges à éviter :
+[04-P1] Tout charger d'un seul coup — PARTIEL
+    Tickets/corbeille/journal utilisent LIMIT/OFFSET. UtilisateurController.php:21-32 exécute fetchAll sans LIMIT ; getHistorique charge également tout l’historique d’un ticket.
+[04-P2] Recherche à chaque frappe sans délai — ÉVITÉ
+    Recherche déclenchée par soumission du formulaire, pas à chaque frappe ; aucun debounce nécessaire dans ce fonctionnement.
+[04-P3] Tri limité à la page courante — ÉVITÉ
+    Tri SQL sur tous les résultats, avant LIMIT/OFFSET ; test de charge : premier titre global Ticket 000001.
+[04-P4] Liste vide sans message — ÉVITÉ
+    États vides explicites pour tickets, utilisateurs, corbeille, journal et historique ; état vide tickets vérifié en HTTP.
+[04-P5] Filtres perdus au retour — ÉVITÉ
+    HTTP : les liens détail et retour conservent recherche, filtres, tri, ordre et page.
+
+5. DÉTAIL (pages 16 et 17)
+Éléments typiques :
+[05-E1] Informations principales — OK
+    Titre, description, date et identifiant affichés sur /tickets/{id}.
+[05-E2] Données liées — OK
+    Demandeur, catégorie, statut et priorité obtenus par jointures et affichés.
+[05-E3] Historique — OK
+    Historique lié au ticket, trié par date/action ; création et changement de statut visibles.
+[05-E4] Actions possibles — OK
+    Administrateur : changer le statut et mettre à la corbeille ; employé : consultation autorisée seulement.
+[05-E5] Retour vers la liste — OK
+    Lien Retour à la liste avec les paramètres ; vérifié en HTTP.
+Pièges à éviter :
+[05-P1] Identifiant inexistant non géré — ÉVITÉ
+    HTTP : ticket absent et identifiant non routé renvoient 404.
+[05-P2] Requêtes multiples pour une page (N+1) — ÉVITÉ POUR N+1
+    Lecture de Ticket::findById : jointures pour les relations ; une requête pour l’historique, sans requête par ligne. Requêtes de référence répétées en nombre fixe, pas N+1.
+[05-P3] Données sensibles exposées — ÉVITÉ SUR LES ÉCRANS TESTÉS
+    Aucun hash/mot de passe dans le détail ou la page utilisateurs ; texte de description HTML échappé en HTTP ; Profile::get ne renvoie pas le hash.
+[05-P4] Actions visibles sans droit — ÉVITÉ
+    HTTP : les boutons statut/suppression sont absents chez l’employé ; serveur refuse également les opérations non autorisées.
+[05-P5] Lien impossible à partager — ÉVITÉ
+    Lien direct /tickets/{id} partageable ; son destinataire doit toujours être autorisé, ce qui est attendu.
+
+6. FORMULAIRE (pages 19 et 20)
+Éléments typiques :
+[06-E1] Champs typés — OK
+    Champs email, password, date, search, checkbox, select ; champs obligatoires et attributs de format présents.
+[06-E2] Validation — OK
+    Validation serveur pour inscription, profil, mot de passe, période, statut et confirmations ; tests d’entrées invalides réussis.
+[06-E3] Messages d'erreur — OK
+    Messages textuels d’erreur, rôles alert/status et champs password non réaffichés ; erreurs génériques intentionnelles à la connexion.
+[06-E4] Valeurs par défaut — OK
+    Profil prérempli depuis la base ; période de 30 jours ; filtres et statut sélectionnés conservés.
+[06-E5] Annuler et enregistrer — PARTIEL
+    Boutons Enregistrer présents. Annuler existe sur suppression/restauration/purge mais manque sur les formulaires du profil.
+Pièges à éviter :
+[06-P1] Validation côté client seulement — ÉVITÉ
+    HTTP : langue non autorisée et ancien mot de passe erroné refusés par le serveur ; POST sans CSRF renvoie 403.
+[06-P2] Message d'erreur vague — OK POUR LA VALIDATION
+    Messages exploitables pour champs invalides et mot de passe. Message technique remplacé par erreur compréhensible et référence ; le caractère générique de la connexion protège les comptes.
+[06-P3] Double envoi du formulaire — PARTIEL / À CORRIGER
+    Le script bloque les doubles soumissions dans ses 5 tests JS, mais les balises feedback.js sans nonce sont incompatibles avec la CSP strict-dynamic. Confirmation de suppression à usage unique côté serveur ; pas de protection universelle de toutes les écritures.
+[06-P4] Saisie perdue après une erreur — PIÈGE PRÉSENT
+    HTTP /profil : nom=NomSaisiNonConserve et langue invalide -> 422, puis le champ nom reprend le nom enregistré. ProfileController.php:50-63,95-97 recharge la base. Les mots de passe doivent, eux, rester vides.
+[06-P5] Trop de champs d'un coup — ÉVITÉ
+    Profil/préférences et changement de mot de passe sont séparés ; formulaires de petite taille, sans écran surchargé.
+
+7. SUPPRESSION (pages 22 et 23)
+Éléments typiques :
+[07-E1] Confirmation — OK
+    Page GET de confirmation sans mutation ; POST avec CSRF et confirmation temporaire ; tests PHPUnit et parcours HTTP.
+[07-E2] Suppression logique — OK
+    Table ticket_corbeille masque les tickets sans détruire leur contenu ; exclusion commune des listes/détails/tableau de bord.
+[07-E3] Suppression définitive — OK
+    Purge explicite avec numéro de ticket ; scénario HTTP suppression -> restauration -> suppression -> purge réussi.
+[07-E4] Corbeille — OK
+    Écran /corbeille et actions de restauration/purge ; réservé admin.
+[07-E5] Journal de l'action — OK
+    Journal horodaté avec acteur/action/ticket ; vérification HTTP de la trace après purge.
+Pièges à éviter :
+[07-P1] Aucune confirmation — ÉVITÉ
+    Confirmation liée au compte, au ticket et à l’action ; expiration de 15 minutes et rejet des confirmations rejouées testés.
+[07-P2] Données liées orphelines — ÉVITÉ
+    Tests SQLite : clés étrangères, vérification PRAGMA foreign_key_check, purge connue et blocage d’une dépendance inconnue.
+[07-P3] Cascade mal maîtrisée — ÉVITÉ
+    Transactions : historique et ticket effacés explicitement ; dépendance inconnue empêche la purge et provoque un rollback testé.
+[07-P4] Suppression sans contrôle de droit — ÉVITÉ
+    Route admin et recontrôle dans TicketTrash::apply ; employé rejeté même sur son propre ticket.
+[07-P5] Restauration impossible — ÉVITÉ
+    Restauration HTTP réussie ; tests prouvent conservation du contenu et de l’historique. Après purge confirmée, restauration indisponible par définition.
+
+8. TABLEAU DE BORD (pages 25 et 26)
+Éléments typiques :
+[08-E1] Indicateurs clés — OK
+    Trois indicateurs : tickets créés, non résolus, résolus ; vérification HTTP du nombre de rubriques.
+[08-E2] Graphiques — OK
+    Barres SVG par statut et priorité avec libellés et valeurs textuelles ; aucune dépendance JS/CSS pour les graphiques.
+[08-E3] Période choisie — OK
+    Dates de début/fin incluses, 30 jours par défaut, 366 jours maximum ; validation testée.
+[08-E4] Alertes — OK
+    Priorité haute/critique non résolue, liens filtrés vers les tickets ; masquage selon préférence enregistré et testé en HTTP.
+[08-E5] Raccourcis vers les actions — OK
+    Tickets de la période, utilisateurs/corbeille/journal pour admin et profil dans le menu.
+Pièges à éviter :
+[08-P1] Trop d'indicateurs — ÉVITÉ
+    Trois chiffres principaux seulement.
+[08-P2] Chiffres sans date ni source — ÉVITÉ
+    Dates, source, périmètre de visibilité et heure du calcul affichés ; statut actuel distingué de l’état historique.
+[08-P3] Calculs lourds à chaque ouverture — OK DANS LE TEST DE CHARGE
+    Une requête agrégée sans descriptions/historiques ; index de dates et utilisateur. En mémoire, 100 000 tickets agrégés en environ 96 ms. Résultat local ponctuel, pas une garantie en charge concurrente.
+[08-P4] Graphique inadapté aux données — ÉVITÉ
+    Comparaisons de catégories/statuts avec barres et échelle commune ; chiffres visibles sans couleur.
+[08-P5] Totaux différents de ceux des listes — ÉVITÉ
+    DashboardTest compare agrégats, comptage, listes et filtres par rôle ; même exclusion de la corbeille. Test de charge : total liste = total tableau de bord = 100 000.
+
+9. PROFIL ET PARAMÈTRES (pages 28 et 29)
+Éléments typiques :
+[09-E1] Informations personnelles — OK
+    Nom/prénom modifiables ; rôle et e-mail affichés en lecture seule.
+[09-E2] Changement de mot de passe — OK
+    Ancien mot de passe requis, nouveau + confirmation ; hashage, renouvellement session et révocation des liens de reset testés.
+[09-E3] Préférences — OK
+    Préférences stockées dans utilisateur_preferences ; valeur par défaut si aucune préférence enregistrée.
+[09-E4] Langue — PARTIEL
+    Choix français/anglais persistant mais ne traduit que la page profil. Tableau de bord et autres pages restent en français ; limite explicitement annoncée dans l’interface.
+[09-E5] Notifications — OK DANS LE PÉRIMÈTRE ANNONCÉ
+    Activation/désactivation des alertes prioritaires du tableau de bord. Il ne s’agit pas d’un service de notifications par e-mail/push ; l’interface le précise.
+Pièges à éviter :
+[09-P1] Mot de passe changé sans vérifier l'ancien — ÉVITÉ
+    Ancien mot de passe erroné -> 422 ; tests : hash et jeton de reset inchangés. Vérification par password_verify avant UPDATE conditionnel.
+[09-P2] Rôle modifiable depuis le profil — ÉVITÉ
+    Pas de champ rôle modifiable et serveur n’écrit jamais le rôle ; POST forgé vérifié en HTTP.
+[09-P3] Préférences perdues à la déconnexion — ÉVITÉ
+    HTTP : déconnexion/reconnexion, langue et notifications conservées en base.
+[09-P4] E-mail modifié sans vérification — ÉVITÉ PAR LECTURE SEULE
+    E-mail non modifiable sur le profil, même par POST forgé ; aucune procédure de changement d’adresse n’est proposée. La vérification de compte existe séparément.
+[09-P5] Paramètres éparpillés — ÉVITÉ
+    Informations, préférences et changement de mot de passe regroupés sur /profil.
+
+10. RETOUR UTILISATEUR (pages 31 et 32)
+Éléments typiques :
+[10-E1] Message de succès — OK
+    Notifications de succès visibles après connexion/déconnexion, changement de statut, profil et actions de corbeille ; HTTP et tests de consommation unique.
+[10-E2] Message d'erreur — OK
+    Erreurs métier explicites, pages 403/404 et page 500 sans détails SQL ; erreur provoquée uniquement dans la base jetable et rollback vérifié.
+[10-E3] Indicateur de chargement — PARTIEL / À CORRIGER
+    Progression indéterminée et texte de chargement dans public/js/feedback.js. Tests JS passent, mais script sans nonce face à strict-dynamic dans les réponses HTTP : fonctionnalité non validable comme opérationnelle avec la CSP actuelle.
+[10-E4] État « liste vide » — OK
+    Messages de listes vides et liens utiles, y compris historique et absence de données de tableau de bord.
+[10-E5] Notifications — PARTIEL
+    Succès visibles et persistants. Le bouton de fermeture manuelle dépend du même script bloqué par la CSP.
+Pièges à éviter :
+[10-P1] Erreur technique affichée telle quelle — ÉVITÉ SUR LES REQUÊTES TESTÉES
+    Erreur SQL contrôlée -> HTTP 500, message utilisateur et référence, sans SQLSTATE ni valeur technique injectée. Logs serveur séparés.
+[10-P2] Chargement sans fin — PARTIEL
+    Arrêt visuel après 15 secondes testé avec temporisateurs simulés ; aucune relance automatique. Son exécution dans l’application reste empêchée par l’incompatibilité CSP ; aucun chargement infini observé en navigation réelle, navigateur indisponible.
+[10-P3] Message qui disparaît trop vite — ÉVITÉ
+    Aucun délai d’auto-fermeture des notifications ; elles restent sur la page jusqu’à fermeture ou navigation. La consommation au prochain affichage est intentionnelle.
+[10-P4] Couleur seule pour signaler — ÉVITÉ
+    Libellés Succès / Erreur / Information et rôles ARIA, sans dépendre d’un code couleur ; écrans actifs inspectés sans CSS.
+[10-P5] Aucun retour après une action — OK SUR LES ACTIONS TESTÉES
+    Retours après sauvegarde du profil/statut, mot de passe, connexion/déconnexion et opérations de corbeille. Réception réelle de mails non testée ; panne SMTP actuellement journalisée sans retour spécifique au demandeur.
+
+JOURNAL DES CONTRÔLES HTTP
+PASS = résultat conforme au contrôle ; OBSERVATION = limite ou anomalie, à interpréter dans la grille ci-dessus.
+01. PASS | Guest protected / | 303
+02. PASS | Guest protected /profil | 303
+03. PASS | Guest protected /tickets | 303
+04. PASS | Guest protected /utilisateurs | 303
+05. PASS | Guest protected /corbeille | 303
+06. PASS | Guest protected /journal-suppressions | 303
+07. PASS | Unknown URL 404
+08. PASS | Missing CSRF rejected
+09. PASS | Login error generic
+10. PASS | Rate limit after five failures
+11. PASS | Unverified email cannot log in
+12. PASS | Verified employee login
+13. PASS | Employee forbidden /utilisateurs | 403
+14. PASS | Employee forbidden /corbeille | 403
+15. PASS | Employee forbidden /journal-suppressions | 403
+16. PASS | Employee forbidden other owner id | 403
+17. PASS | Invalid ticket 404
+18. PASS | Employee list limited to own tickets
+19. PASS | Pagination server-side
+20. PASS | Empty list explicit
+21. PASS | Filters included in detail links
+22. PASS | Filters preserved on return link
+23. PASS | Detail context and history
+24. PASS | Detail XSS escaped
+25. PASS | Detail no unauthorized actions
+26. PASS | Detail direct share link
+27. PASS | Central profile page
+28. PASS | Email and role protected in UI
+29. PASS | Profile invalid language refused | 422
+30. OBSERVATION | Profile keeps input after validation error | The entered name is replaced by the saved profile value.
+31. PASS | Old password required
+32. PASS | Profile save redirects
+33. PASS | Email and role forged values ignored
+34. PASS | Profile translated after language preference
+35. OBSERVATION | Profile includes cancel action | Only save/change password buttons; no dedicated cancel/reset action.
+36. PASS | Notification preference affects dashboard
+37. OBSERVATION | Application language applies beyond profile | Dashboard remains lang=fr; language explicitly limited to the profile page.
+38. PASS | Logout redirects
+39. PASS | Logout success notification
+40. PASS | Preferences persist after logout
+41. PASS | Admin login
+42. PASS | Admin screen / | 200
+43. PASS | Admin screen /tickets | 200
+44. PASS | Admin screen /utilisateurs | 200
+45. PASS | Admin screen /profil | 200
+46. PASS | Admin screen /corbeille | 200
+47. PASS | Admin screen /journal-suppressions | 200
+48. PASS | Dashboard three KPIs
+49. PASS | Dashboard date source charts
+50. PASS | No active CSS dashboard
+51. OBSERVATION | Dashboard breadcrumb | No breadcrumb in this Twig dashboard layout.
+52. OBSERVATION | Loading script compatible with CSP | CSP strict-dynamic with nonce, but feedback.js tag lacks nonce.
+53. PASS | Status update POST redirect | 303
+54. PASS | Status update success notification
+55. PASS | Read-only confirmation suppression
+56. PASS | Execute suppression | 303
+57. PASS | Success notice suppression
+58. PASS | Read-only confirmation restauration
+59. PASS | Execute restauration | 303
+60. PASS | Success notice restauration
+61. PASS | Read-only confirmation suppression
+62. PASS | Execute suppression | 303
+63. PASS | Success notice suppression
+64. PASS | Read-only confirmation purge
+65. PASS | Execute purge | 303
+66. PASS | Success notice purge
+67. PASS | Purge ticket 404
+68. PASS | Audit survives purge
+69. PASS | Loading JS served
+70. PASS | No create-ticket route | PDF does not explicitly require a ticket creation form; workflow gap for helpdesk noted separately.
+71. PASS | Expired verification token refused
+72. PASS | Email verification requires POST then marks verified
+73. PASS | Verification token is single-use
+74. PASS | Reset rejects password confirmation mismatch
+75. PASS | Valid reset succeeds
+76. PASS | Reset token single-use
+77. PASS | Verified account logs in with reset password
+78. PASS | Unexpected database error produces safe HTTP 500 and rolls back

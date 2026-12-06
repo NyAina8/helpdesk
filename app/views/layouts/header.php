@@ -1,3 +1,9 @@
+<?php
+/**
+ * @var bool $estAdmin
+ * @var string $csrf_token
+ */
+?>
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -8,11 +14,13 @@
 <body>
 
     <h1>HelpDesk</h1>
+    <?= $feedback_html ?? '' ?>
 
     <?php if (!empty($user)): ?>
 
         <nav>
-            <a href="/">Accueil</a> |
+            <a href="/">Tableau de bord</a> |
+            <a href="/profil">Profil et paramètres</a> |
 
             <a href="<?= htmlspecialchars($urlRetour ?? '/tickets') ?>">
                 <?= $estAdmin ? 'Tous les tickets' : 'Mes tickets' ?>
@@ -20,6 +28,8 @@
 
             <?php if ($estAdmin): ?>
                 | <a href="/utilisateurs">Utilisateurs</a>
+                | <a href="/corbeille">Corbeille</a>
+                | <a href="/journal-suppressions">Journal des suppressions</a>
             <?php endif; ?>
         </nav>
 

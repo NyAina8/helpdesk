@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Utils\Feedback;
+
 use flight\Engine;
 use flight\Session;
 use App\Model\Ticket;
@@ -15,16 +17,18 @@ class TicketController
         private Engine $app,
         private Session $session,
         private Ticket $ticket,
-        private Role $role
+        private Role $role,
+        private Feedback $feedback
     ) {}
 
     private function get(string $nom, string $defaut = ''): string
     {
-        $valeur = $_GET[$nom] ?? $defaut;
+        $valeur = $this->app->request()->query[$nom] ?? $defaut;
 
         return is_string($valeur) ? $valeur : $defaut;
     }
 
+    /** @param list<array<string,mixed>> $elements */
     private function validerFiltre(
         string $nom,
         array $elements,
@@ -51,6 +55,7 @@ class TicketController
         return 0;
     }
 
+    /** @return array<string,mixed> */
     private function parametresListe(): array
     {
         $tri = $this->get('tri', 'date');
@@ -62,7 +67,12 @@ class TicketController
             $tri = 'date';
         }
 
-        return [
+        $period = [];
+        if ($this->get('debut') !== '' || $this->get('fin') !== '') {
+            $period = \App\Utils\TicketPeriod::parse($this->get('debut'), $this->get('fin'));
+        }
+        return array_merge($period, [
+            'attention' => $this->get('attention') === '1' ? '1' : '',
             'recherche' => trim($this->get('recherche')),
 
             'categorie' => $this->validerFiltre(
@@ -89,7 +99,7 @@ class TicketController
                 ? 'asc' : 'desc',
 
             'page' => max(1, (int) $this->get('page', '1'))
-        ];
+        ]);
     }
 
     public function index(): void
@@ -99,7 +109,12 @@ class TicketController
 
         $estAdmin = $this->role->estAdmin($idUtilisateur);
 
-        $parametres = $this->parametresListe();
+        try {
+            $parametres = $this->parametresListe();
+        } catch (\InvalidArgumentException $error) {
+            $this->app->halt(400, $error->getMessage());
+            return;
+        }
 
         $limite = 5;
 
@@ -181,7 +196,12 @@ class TicketController
 
         $historique = $this->ticket->getHistorique($idTicket);
 
-        $parametres = $this->parametresListe();
+        try {
+            $parametres = $this->parametresListe();
+        } catch (\InvalidArgumentException $error) {
+            $this->app->halt(400, $error->getMessage());
+            return;
+        }
 
         $query = http_build_query($parametres);
 
@@ -230,7 +250,14 @@ class TicketController
             return;
         }
 
-        $valeur = $_POST['id_statut'] ?? null;
+        try {
+            $parametres = $this->parametresListe();
+        } catch (\InvalidArgumentException $error) {
+            $this->app->halt(400, $error->getMessage());
+            return;
+        }
+
+        $valeur = $this->app->request()->data['id_statut'] ?? null;
 
         $idStatut = is_string($valeur)
             ? filter_var(
@@ -283,12 +310,11 @@ class TicketController
             return;
         }
 
-        $query = http_build_query(
-            $this->parametresListe()
-        );
+        $query = http_build_query($parametres);
+        $this->feedback->success('Statut du ticket enregistré.');
 
         $this->app->redirect(
-            '/tickets/' . $idTicket . '?' . $query
+            '/tickets/' . $idTicket . '?' . $query, 303
         );
     }
 

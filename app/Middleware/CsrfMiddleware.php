@@ -14,6 +14,7 @@ class CsrfMiddleware
         private Csrf $csrf
     ) {}
 
+    /** @param array<string,mixed> $params */
     public function before(array $params): void
     {
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {

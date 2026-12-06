@@ -6,69 +6,111 @@ namespace Tests\Unit;
 
 use App\Controller\HomeController;
 use App\Model\Role;
+use App\Model\Ticket;
+use App\Utils\Csrf;
+use App\Utils\Profile;
 use flight\Engine;
+use flight\net\Request;
 use flight\Session;
+use flight\util\Collection;
 use PHPUnit\Framework\TestCase;
+use Twig\Environment;
+use Twig\Loader\FilesystemLoader;
 
 class HomeControllerTest extends TestCase
 {
-    public function testIndexRendersWelcome(): void
+    /** @param array<string,mixed> $query */
+    private function controller(Engine $app, Ticket $ticket, bool $admin, array $query, bool $guest = false, bool $notifications = true): HomeController
     {
-        $user = [
-            'id' => 1,
-            'nom' => 'Rakoto',
-            'prenom' => 'Jean',
-            'email' => 'jean@example.com',
-            'id_role' => 2
-        ];
-
         $session = $this->createMock(Session::class);
-        $session->method('get')
-            ->with('utilisateur')
-            ->willReturn($user);
-
+        $session->method('get')->willReturn($guest ? null : ['id' => 2, 'prenom' => '<script>']);
         $role = $this->createMock(Role::class);
-        $role->method('estAdmin')
-            ->with(1)
-            ->willReturn(false);
+        $role->method('estAdmin')->with(2)->willReturn($admin);
+        $request = new Request([
+            'base' => '/', 'url' => '', 'type' => 'text/html', 'method' => 'GET', 'query' => new Collection($query),
+        ]);
+        $app->map('request', fn () => $request);
+        $twig = new Environment(new FilesystemLoader(dirname(__DIR__, 2) . '/app/views'), ['strict_variables' => true]);
+        $twig->addGlobal('base_url', '/helpdesk/');
+        $csrf = $this->createMock(Csrf::class);
+        $csrf->method('token')->willReturn('valid-csrf');
+        $profiles = $this->createMock(Profile::class);
+        $profiles->method('get')->willReturn(['notifications' => $notifications ? 1 : 0]);
+        return new HomeController($app, $session, $role, $ticket, $twig, $csrf, $profiles);
+    }
 
-        $app = $this->getMockBuilder(Engine::class)
-            ->disableOriginalConstructor()
-            ->addMethods(['render'])
-            ->getMock();
+    public function testDashboardRendersScopedTotalsLinksAndNoCss(): void
+    {
+        $app = new Engine();
+        $ticket = $this->createMock(Ticket::class);
+        $period = ['debut' => '2026-12-01', 'fin' => '2026-12-06'];
+        $ticket->expects(self::once())->method('dashboard')->with(2, false, $period)->willReturn([
+            ['id_statut' => 1, 'statut' => 'Ouvert', 'id_priorite' => 4, 'priorite' => 'Critique', 'niveau' => 4, 'total' => 2],
+            ['id_statut' => 3, 'statut' => 'Résolu', 'id_priorite' => 4, 'priorite' => 'Critique', 'niveau' => 4, 'total' => 1],
+        ]);
+        $this->controller($app, $ticket, false, $period)->index();
+        $html = $app->response()->getBody();
+        self::assertStringContainsString('Tableau de bord', $html);
+        self::assertStringContainsString('&lt;script&gt;', $html);
+        self::assertStringContainsString('2 ticket(s) de priorité', $html);
+        self::assertStringContainsString('tickets?debut=2026-12-01&amp;fin=2026-12-06', $html);
+        self::assertStringContainsString('attention=1', $html);
+        self::assertStringContainsString('statut=3', $html);
+        self::assertStringContainsString('Critique : 3', $html);
+        self::assertStringContainsString('Source :', $html);
+        self::assertStringContainsString('vos tickets uniquement', $html);
+        self::assertStringContainsString('<svg', $html);
+        self::assertStringNotContainsString('<style', $html);
+        self::assertStringNotContainsString('style=', $html);
+        self::assertStringNotContainsString('Gérer la corbeille', $html);
+    }
 
-        $app->expects($this->once())
-            ->method('render')
-            ->with('welcome.php', [
-                'user' => $user,
-                'estAdmin' => false,
-                'titre' => 'Accueil - HelpDesk',
-                'filAriane' => [
-                    ['nom' => 'Accueil']
-                ]
-            ]);
+    public function testEmptyAdminDashboard(): void
+    {
+        $app = new Engine();
+        $ticket = $this->createMock(Ticket::class);
+        $ticket->method('dashboard')->willReturn([]);
+        $this->controller($app, $ticket, true, [])->index();
+        $html = $app->response()->getBody();
+        self::assertStringContainsString('Aucun ticket créé', $html);
+        self::assertStringContainsString('Gérer la corbeille', $html);
+        self::assertStringNotContainsString('<svg', $html);
+    }
 
-        $controller = new HomeController($app, $session, $role);
-        $controller->index();
+    public function testDisabledNotificationsHideAlertAndKeepSettingsAccessible(): void
+    {
+        $app = new Engine();
+        $ticket = $this->createMock(Ticket::class);
+        $ticket->method('dashboard')->willReturn([
+            ['id_statut' => 1, 'statut' => 'Ouvert', 'id_priorite' => 4, 'priorite' => 'Critique', 'niveau' => 4, 'total' => 2],
+        ]);
+        $this->controller($app, $ticket, false, [], false, false)->index();
+        $html = $app->response()->getBody();
+        self::assertStringContainsString('Notifications désactivées', $html);
+        self::assertStringContainsString('/helpdesk/profil', $html);
+        self::assertStringNotContainsString('2 ticket(s) de priorité', $html);
+        self::assertStringContainsString('Critique : 2', $html);
+    }
+
+    public function testInvalidPeriodDoesNotQueryDatabase(): void
+    {
+        $app = new Engine();
+        $status = 0;
+        $app->map('halt', function (int $code) use (&$status): void { $status = $code; });
+        $ticket = $this->createMock(Ticket::class);
+        $ticket->expects(self::never())->method('dashboard');
+        $this->controller($app, $ticket, false, ['debut' => '2026-02-30'])->index();
+        self::assertSame(400, $status);
     }
 
     public function testIndexRedirectsGuest(): void
     {
-        $session = $this->createMock(Session::class);
-        $session->method('get')->willReturn(null);
-
-        $role = $this->createMock(Role::class);
-
-        $app = $this->getMockBuilder(Engine::class)
-            ->disableOriginalConstructor()
-            ->addMethods(['redirect'])
-            ->getMock();
-
-        $app->expects($this->once())
-            ->method('redirect')
-            ->with('/login');
-
-        $controller = new HomeController($app, $session, $role);
-        $controller->index();
+        $app = new Engine();
+        $target = '';
+        $app->map('redirect', function (string $url) use (&$target): void { $target = $url; });
+        $ticket = $this->createMock(Ticket::class);
+        $ticket->expects(self::never())->method('dashboard');
+        $this->controller($app, $ticket, false, [], true)->index();
+        self::assertSame('/login', $target);
     }
 }

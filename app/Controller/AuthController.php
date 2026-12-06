@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Utils\Feedback;
+
 use flight\Engine;
 use flight\Session;
 use App\Model\Utilisateur;
@@ -19,7 +21,8 @@ class AuthController
         private Session $session,
         private TentativeConnexion $tentative,
         private Jeton $jeton,
-        private Mailer $mailer
+        private Mailer $mailer,
+        private Feedback $feedback
     ) {}
 
     private function post(string $nom): string
@@ -29,6 +32,7 @@ class AuthController
         return is_string($valeur) ? $valeur : '';
     }
 
+    /** @param array<string,mixed> $user */
     private function envoyerLien(array $user, string $type): void
     {
         $token = $this->jeton->creer(
@@ -107,6 +111,7 @@ class AuthController
             'id_role' => $user['id_role']
         ]);
 
+        $this->feedback->success('Connexion réussie.');
         $this->app->redirect('/');
     }
 
@@ -115,6 +120,7 @@ class AuthController
         $this->session->clear();
         $this->session->regenerate(true);
 
+        $this->feedback->success('Déconnexion réussie.');
         $this->app->redirect('/login');
     }
 
@@ -179,6 +185,10 @@ class AuthController
         }
 
         $user = $this->utilisateur->findByEmail($email);
+        if ($user === null) {
+            $this->app->halt(500, 'Impossible de retrouver le compte créé.');
+            return;
+        }
 
         $this->envoyerLien($user, 'verification');
 
@@ -302,6 +312,7 @@ class AuthController
         if ($this->jeton->utiliser($token, 'reset', $motDePasse)) {
             $this->session->clear();
             $this->session->regenerate(true);
+            $this->feedback->success('Mot de passe réinitialisé. Vous pouvez vous connecter.');
 
             $this->app->redirect('/login');
             return;

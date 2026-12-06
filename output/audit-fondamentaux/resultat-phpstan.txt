@@ -1,0 +1,3 @@
+PHPStan niveau 8 : aucune erreur.
+Commande : composer analyse -- --debug
+Le mode debug évite le serveur local de parallélisation interdit dans le bac à sable.

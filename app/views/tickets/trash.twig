@@ -1,0 +1,34 @@
+{% extends 'tickets/trash_layout.twig' %}
+{% block title %}Corbeille{% endblock %}
+{% block body %}
+    <h1>Corbeille des tickets</h1>
+    <p>Les tickets de cette liste sont masqués dans l’application. Vous pouvez les restaurer avec leur historique, sans limite de durée.</p>
+    <div class="panel">
+    {% if tickets is empty %}
+        <p role="status">Aucun ticket dans cette page de la corbeille.</p>
+        <a href="{{ base_url }}tickets">Retour aux tickets</a>
+    {% else %}
+        <div class="table-scroll">
+        <table>
+            <caption>Tickets supprimés · page {{ page }}</caption>
+            <thead><tr><th>Ticket</th><th>Mis à la corbeille (UTC)</th><th>Par</th><th>Actions</th></tr></thead>
+            <tbody>{% for ticket in tickets %}
+                <tr>
+                    <td>#{{ ticket.id_ticket }} · {{ ticket.titre }}</td>
+                    <td>{{ ticket.date_suppression }}</td>
+                    <td>{{ ticket.prenom }} {{ ticket.nom }}</td>
+                    <td>
+                        <a href="{{ base_url }}tickets/{{ ticket.id_ticket }}/restauration">Restaurer</a>
+                        <a href="{{ base_url }}tickets/{{ ticket.id_ticket }}/purge">Supprimer définitivement</a>
+                    </td>
+                </tr>
+            {% endfor %}</tbody>
+        </table>
+        </div>
+    {% endif %}
+    </div>
+    <nav aria-label="Pagination">
+        {% if page > 1 %}<a href="{{ base_url }}corbeille?page={{ page - 1 }}">Page précédente</a>{% endif %}
+        {% if has_next %}<a href="{{ base_url }}corbeille?page={{ page + 1 }}">Page suivante</a>{% endif %}
+    </nav>
+{% endblock %}

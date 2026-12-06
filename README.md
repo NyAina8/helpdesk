@@ -172,6 +172,19 @@ Full env→config map: **`AGENTS.md`**.
 
 Only rely on commands that actually appear in `php runway --help` for your install.
 
+### Corbeille et suppression des tickets (SQLite)
+
+Après une mise à jour, exécuter `php runway migrate` avant de recharger l’application.
+Les administrateurs peuvent ouvrir un ticket puis choisir **Mettre à la corbeille**.
+Une page de confirmation précède chaque action ; annuler ne modifie aucune donnée.
+
+- **Corbeille** (`/corbeille`) : les tickets supprimés sont masqués des listes et ne peuvent plus changer de statut.
+- **Restaurer** : restitue le ticket avec son propriétaire, son statut et son historique. Aucune expiration automatique.
+- **Supprimer définitivement** : disponible uniquement depuis la corbeille, avec saisie du numéro du ticket. Efface le ticket et son historique ; cette opération n’est pas restaurable depuis l’application.
+- **Journal des suppressions** (`/journal-suppressions`) : conserve l’action, la date UTC, l’identifiant et le nom de l’administrateur ainsi que l’identifiant et le titre du ticket, même après suppression définitive.
+
+Les employés ne peuvent pas accéder à ces actions ou au journal. Les formulaires sont protégés par CSRF et une confirmation à usage unique valable 15 minutes. Une confirmation devenue obsolète est refusée. Les écritures et le journal sont atomiques : une dépendance inconnue qui bloque la suppression annule toute l’opération. Les comptes et les référentiels ne sont pas supprimés avec un ticket.
+
 ---
 
 ## Stack (this skeleton’s defaults)
@@ -258,6 +271,26 @@ Hand-written and AI-generated code should look the same: one controller style, o
 5. After code changes: add/update tests, then run `composer check` (PHPUnit + PHPStan level 8)
 
 ---
+
+## Tableau de bord HelpDesk
+
+Après connexion, l’accueil (`/`) affiche trois indicateurs, les répartitions par statut et priorité, une alerte pour les tickets de priorité haute ou critique non résolus et des raccourcis. Cette page utilise du HTML et des barres SVG, sans CSS ni JavaScript.
+
+La période porte sur la **date de création** (bornes incluses), avec 30 jours par défaut et 366 jours maximum. Les statuts affichés sont les statuts actuels. La source, le périmètre et l’heure de calcul sont affichés. Les liens conservent les dates et les filtres dans les listes ; les employés ne voient que leurs tickets et la corbeille est exclue. Une seule requête agrégée produit les chiffres, sans charger les descriptions ou les historiques. Les index nécessaires sont ajoutés par `php runway migrate`. Aucun cache de chiffres ne retarde les changements de statut ou les suppressions.
+
+## Profil et paramètres
+
+La page `/profil` regroupe le nom, le prénom, le rôle et l’e-mail (ces deux derniers en lecture seule), le changement de mot de passe et les préférences. Le mot de passe actuel est obligatoire pour définir le nouveau ; les liens de réinitialisation existants sont alors annulés. Le profil ne permet pas de modifier l’e-mail sans vérification ni de changer son rôle.
+
+La langue de la page profil (français/anglais) et l’affichage des notifications prioritaires du tableau de bord sont enregistrés en base et conservés après déconnexion. La langue des autres pages reste le français et cette option n’envoie pas de notifications par e-mail. La page utilise du HTML sans CSS. Appliquer la migration avec `php runway migrate`.
+
+## Retour utilisateur
+
+Les actions affichent des confirmations textuelles accessibles (`role="status"`) et les erreurs sont annoncées avec `role="alert"`. Les confirmations de connexion, déconnexion, changement de statut et corbeille traversent les redirections ; elles restent affichées sur la page, sans minuterie de fermeture, et peuvent être fermées manuellement. Elles restent actives même si les alertes prioritaires facultatives du tableau de bord sont désactivées. Les listes vides affichent un message et des liens de navigation.
+
+Le script local `public/js/feedback.js` conserve les formulaires HTML natifs et affiche un indicateur de chargement. Il bloque les doubles soumissions pendant l’attente. Après 15 secondes, il retire l’indicateur et demande de vérifier le résultat avant de recommencer : ce délai ne signifie pas que le serveur a annulé l’action et ne déclenche aucun nouvel envoi. Les formulaires restent utilisables sans JavaScript. Les messages ne reposent pas sur une couleur et aucun CSS n’est ajouté.
+
+Les exceptions pendant le traitement d’une requête affichent une page compréhensible avec une référence de support ; les détails techniques ne sont pas envoyés à l’utilisateur. La référence, la classe de l’erreur et sa localisation sont enregistrées côté serveur. Tests du comportement JavaScript : `node --test tests/js/feedback.test.cjs`.
 
 ## License
 

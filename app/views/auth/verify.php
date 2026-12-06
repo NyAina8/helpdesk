@@ -1,3 +1,9 @@
+<?php
+/**
+ * @var string $csrf_token
+ * @var string $token
+ */
+?>
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -6,6 +12,7 @@
     <title>Vérification - HelpDesk</title>
 </head>
 <body>
+    <?= $feedback_html ?? '' ?>
 
     <h1>Vérification de votre adresse e-mail</h1>
 
@@ -20,5 +27,8 @@
 
     </form>
 
+<?php if (isset($feedback_script_url)): ?>
+<script src="<?= htmlspecialchars($feedback_script_url) ?>" defer></script>
+<?php endif; ?>
 </body>
 </html>

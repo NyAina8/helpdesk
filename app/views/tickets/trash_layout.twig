@@ -1,0 +1,20 @@
+{% extends 'layout.twig' %}
+{% block language %}fr{% endblock %}
+{% block title %}Corbeille — HelpDesk{% endblock %}
+{% block styles %}{% endblock %}
+{% block header %}
+    <header>
+        <strong>HelpDesk</strong> · Administration
+        <nav aria-label="Navigation principale">
+            <a href="{{ base_url }}">Accueil</a>
+            <a href="{{ base_url }}profil">Profil et paramètres</a>
+            <a href="{{ base_url }}tickets">Tickets</a>
+            <a href="{{ base_url }}corbeille">Corbeille</a>
+            <a href="{{ base_url }}journal-suppressions">Journal des suppressions</a>
+        </nav>
+        <form action="{{ base_url }}logout" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit">Se déconnecter</button>
+        </form>
+    </header>
+{% endblock %}

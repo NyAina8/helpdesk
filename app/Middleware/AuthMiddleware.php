@@ -14,6 +14,7 @@ class AuthMiddleware
         private Session $session
     ) {}
 
+    /** @param array<string,mixed> $params */
     public function before(array $params): void
     {
         if (!$this->session->get('utilisateur')) {

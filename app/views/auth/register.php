@@ -1,3 +1,8 @@
+<?php
+/**
+ * @var string $csrf_token
+ */
+?>
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -5,12 +10,14 @@
     <title>Inscription - HelpDesk</title>
 </head>
 <body>
+    <?= $feedback_html ?? '' ?>
 
     <h1>HelpDesk</h1>
     <h2>Inscription</h2>
 
     <?php if (!empty($erreurs)): ?>
-        <ul style="color: red;">
+        <p><strong>Erreur : vérifiez les informations saisies.</strong></p>
+        <ul role="alert">
             <?php foreach ($erreurs as $erreur): ?>
                 <li><?= htmlspecialchars($erreur) ?></li>
             <?php endforeach; ?>
@@ -58,5 +65,8 @@
         <a href="/login">Se connecter</a>
     </p>
 
+<?php if (isset($feedback_script_url)): ?>
+<script src="<?= htmlspecialchars($feedback_script_url) ?>" defer></script>
+<?php endif; ?>
 </body>
 </html>
