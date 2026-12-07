@@ -100,10 +100,16 @@ class HelpdeskMigrationTest extends TestCase
         $statement = $db->query('SELECT * FROM utilisateur');
         self::assertInstanceOf(\PDOStatement::class, $statement);
         self::assertSame($before, $statement->fetchAll());
+        foreach ($tickets as &$ticket) {
+            $ticket['id_client'] = null;
+            $ticket['id_commande'] = null;
+        }
+        unset($ticket);
         self::assertEquals($tickets, $db->fetchAll('SELECT * FROM ticket'));
         self::assertEquals($history, $db->fetchAll('SELECT * FROM historique_ticket'));
         self::assertCount(0, $db->fetchAll('PRAGMA foreign_key_check'));
-        self::assertSame(2, (int) $db->fetchField('SELECT COUNT(*) FROM role'));
+        self::assertSame(3, (int) $db->fetchField('SELECT COUNT(*) FROM role'));
+        self::assertSame(1, (int) $db->fetchField("SELECT COUNT(*) FROM role WHERE libelle = 'GESTIONNAIRE'"));
         self::assertSame(5, (int) $db->fetchField('SELECT COUNT(*) FROM categorie'));
         (new TentativeConnexion($db))->nettoyer();
         self::assertSame(0, (int) $db->fetchField('SELECT COUNT(*) FROM tentative_connexion'));

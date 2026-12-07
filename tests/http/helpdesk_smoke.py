@@ -109,6 +109,20 @@ def mailpit_auth(base, mailpit_url, check):
             check(not messages(), 'Only test Mailpit messages removed')
 
 
+def historical_rows(db):
+    rows = {}
+    for table in ('utilisateur', 'ticket', 'historique_ticket'):
+        cursor = db.execute('SELECT * FROM ' + table + ' ORDER BY 1')
+        columns = [column[0] for column in cursor.description]
+        records = [dict(zip(columns, row)) for row in cursor]
+        if table == 'ticket':
+            for record in records:
+                record.setdefault('id_client', None)
+                record.setdefault('id_commande', None)
+        rows[table] = records
+    return rows
+
+
 def run(serve=False, mailpit_url=None):
     checks = []
     def check(condition, label):
@@ -128,10 +142,10 @@ def run(serve=False, mailpit_url=None):
         db.execute("INSERT INTO ticket (titre, description, id_utilisateur, id_categorie, id_statut, id_priorite) VALUES ('Ancien ticket', 'Description historique.', 2, 1, 1, 2)")
         db.execute("INSERT INTO historique_ticket (action, description, id_ticket) VALUES ('Création', 'Ancien événement', 1)")
         db.commit()
-        before = {table: db.execute('SELECT * FROM ' + table).fetchall() for table in ['utilisateur', 'ticket', 'historique_ticket']}
+        before = historical_rows(db)
         migrations = subprocess.run(['php', 'runway', 'migrate'], cwd=ROOT, env=env, capture_output=True, text=True, check=True)
         check('failed' not in migrations.stdout.lower(), 'Legacy schema migrated through Runway')
-        check(all(db.execute('SELECT * FROM ' + table).fetchall() == rows for table, rows in before.items()), 'Legacy users, tickets and history unchanged')
+        check(historical_rows(db) == before, 'Legacy users, tickets and history unchanged')
         second = subprocess.run(['php', 'runway', 'migrate'], cwd=ROOT, env=env, capture_output=True, text=True, check=True)
         check('No pending migrations' in second.stdout, 'Second migration run is idempotent')
         fresh_env = dict(env, DB_SQLITE_PATH=str(work / 'fresh.sqlite'))
@@ -143,10 +157,10 @@ def run(serve=False, mailpit_url=None):
         if old_path.exists():
             with sqlite3.connect('file:' + str(old_path) + '?mode=ro', uri=True) as source, sqlite3.connect(work / 'legacy-copy.sqlite') as target:
                 source.backup(target)
-                old_rows = {t: target.execute('SELECT * FROM ' + t).fetchall() for t in ['utilisateur', 'ticket', 'historique_ticket']}
+                old_rows = historical_rows(target)
             subprocess.run(['php', 'runway', 'migrate'], cwd=ROOT, env=dict(env, DB_SQLITE_PATH=str(work / 'legacy-copy.sqlite')), capture_output=True, text=True, check=True)
             with sqlite3.connect(work / 'legacy-copy.sqlite') as target:
-                check(all(target.execute('SELECT * FROM ' + t).fetchall() == rows for t, rows in old_rows.items()), 'Available developer backup migrated on isolated copy without data changes')
+                check(historical_rows(target) == old_rows, 'Available developer backup migrated on isolated copy without data changes')
         listener = socket.socket()
         listener.bind(('127.0.0.1', 0))
         port = listener.getsockname()[1]

@@ -99,10 +99,26 @@ $router->group('', function (Router $router) {
 
         $router->post('/logout', [AuthController::class, 'logout']);
 
+        $commerce = \App\Controller\CommerceController::class;
+        $module = '/@module:clients|categories-commerciales|produits';
+        $fiche = $module . '/@id:[0-9]+';
+        $router->get($module, [$commerce, 'index']);
+        $router->get($module . '/nouveau', [$commerce, 'nouveau']);
+        $router->post($module . '/nouveau', [$commerce, 'nouveau']);
+        $router->get($fiche, [$commerce, 'detail']);
+        $router->get($fiche . '/modifier', [$commerce, 'modifier']);
+        $router->post($fiche . '/modifier', [$commerce, 'modifier']);
+        $router->get($fiche . '/@action:archiver|restaurer', [$commerce, 'archive']);
+        $router->post($fiche . '/@action:archiver|restaurer', [$commerce, 'archive']);
+
         $router->get('/tickets/nouveau', [\App\Controller\TicketFormController::class, 'form']);
         $router->post('/tickets/nouveau', [\App\Controller\TicketFormController::class, 'form']);
         $router->get('/tickets/@id:[0-9]+/modifier', [\App\Controller\TicketFormController::class, 'form']);
         $router->post('/tickets/@id:[0-9]+/modifier', [\App\Controller\TicketFormController::class, 'form']);
+
+        $router->post('/tickets/@id:[0-9]+/statut', [
+            TicketController::class, 'changerStatut'
+        ]);
 
         $router->get('/tickets', [TicketController::class, 'index']);
         $router->get('/tickets/@id:[0-9]+', [
@@ -117,12 +133,11 @@ $router->group('', function (Router $router) {
             $router->get('/tickets/@id:[0-9]+/@action:suppression|restauration|purge', [TicketTrashController::class, 'confirm']);
             $router->post('/tickets/@id:[0-9]+/@action:suppression|restauration|purge', [TicketTrashController::class, 'execute']);
 
+            $router->get('/utilisateurs/@id:[0-9]+/role', [\App\Controller\GestionRolesController::class, 'role']);
+            $router->post('/utilisateurs/@id:[0-9]+/role', [\App\Controller\GestionRolesController::class, 'role']);
+
             $router->get('/utilisateurs', [
                 UtilisateurController::class, 'index'
-            ]);
-
-            $router->post('/tickets/@id:[0-9]+/statut', [
-                TicketController::class, 'changerStatut'
             ]);
 
         }, [AdminMiddleware::class]);

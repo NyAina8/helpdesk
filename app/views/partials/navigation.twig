@@ -4,6 +4,9 @@
         <a href="{{ base_url }}">{{ t('Tableau de bord') }}</a>
         <a href="{{ base_url }}tickets">{{ t('Tickets') }}</a>
         <a href="{{ base_url }}tickets/nouveau">{{ t('Créer un ticket') }}</a>
+        <a href="{{ base_url }}clients">{{ t('Clients') }}</a>
+        <a href="{{ base_url }}categories-commerciales">{{ t('Catégories commerciales') }}</a>
+        <a href="{{ base_url }}produits">{{ t('Produits et services') }}</a>
         <a href="{{ base_url }}profil">{{ t('Profil et paramètres') }}</a>
         <a href="{{ base_url }}notifications">{{ t('Notifications') }} ({{ unread_notifications|default(0) }})</a>
         {% if estAdmin|default(current_admin|default(false)) %}

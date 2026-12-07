@@ -296,7 +296,8 @@ class Ticket
 
     public function changerStatut(
         int $idTicket,
-        int $idStatut
+        int $idStatut,
+        ?int $acteur = null
     ): bool {
         $this->db->exec('PRAGMA busy_timeout = 1000');
 
@@ -308,6 +309,9 @@ class Ticket
                 $this->db->exec('BEGIN IMMEDIATE');
 
                 $transactionActive = true;
+                if ($acteur !== null && !(new Role($this->db))->peutTraiterTickets($acteur)) {
+                    throw new \DomainException('Accès interdit.', 403);
+                }
 
                 $ticket = $this->findById($idTicket);
 

@@ -50,7 +50,7 @@ $fleche = function (string $colonne) use ($parametres): string {
 
 ?>
 
-<h2><?= $estAdmin ? $translate('Tous les tickets') : $translate('Mes tickets') ?></h2>
+<h2><?= ($vueGlobale ?? $estAdmin) ? $translate('Tous les tickets') : $translate('Mes tickets') ?></h2>
 
 <form action="/tickets" method="GET">
 
@@ -148,7 +148,7 @@ $fleche = function (string $colonne) use ($parametres): string {
                     </a>
                 </th>
 
-                <?php if ($estAdmin): ?>
+                <?php if ($vueGlobale ?? $estAdmin): ?>
                     <th>
                         <a href="<?= $urlTri('demandeur') ?>">
                             <?= htmlspecialchars($translate('Demandeur')) ?><?= $fleche('demandeur') ?>
@@ -192,7 +192,7 @@ $fleche = function (string $colonne) use ($parametres): string {
 
                     <td><?= htmlspecialchars($t['titre']) ?></td>
 
-                    <?php if ($estAdmin): ?>
+                    <?php if ($vueGlobale ?? $estAdmin): ?>
                         <td>
                             <?= htmlspecialchars($t['nom']) ?>
                             <?= htmlspecialchars($t['prenom']) ?>

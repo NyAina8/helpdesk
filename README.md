@@ -1,13 +1,15 @@
 # HelpDesk
 
-HelpDesk est une application universitaire d’assistance informatique. Un employé crée et suit ses tickets ; un administrateur traite les incidents, consulte les utilisateurs et gère la corbeille. L’interface reste volontairement simple, sans framework frontend ni CSS de présentation.
+HelpDesk associe l’assistance informatique à la gestion commerciale d’une entreprise de maintenance. La première partie commerciale couvre les clients, les catégories du catalogue et les produits ou services. Les tickets, les comptes, les notifications et la corbeille restent disponibles. L’interface utilise du HTML simple.
+
+Les commandes et leurs lignes ont un schéma SQLite. Les écrans et workflows, le tableau de bord commercial et l’association des tickets aux commandes sont réservés à la partie 2. Voir le [modèle de données](MODELE_DONNEES.md) et la [passation technique](PARTIE_2_BINOME.md).
 
 ## Les dix besoins fondamentaux
 
 | Besoin | Fonctionnalités |
 | --- | --- |
 | Authentification | Inscription, vérification par e-mail, connexion, déconnexion, réinitialisation du mot de passe, limitation des tentatives |
-| Autorisation | Deux rôles, contrôles côté serveur et restriction des tickets par propriétaire |
+| Autorisation | Trois rôles persistants, accès public distinct, contrôle serveur par permission et propriétaire |
 | Navigation | Menu selon le rôle, fils d’Ariane, retours et contexte des listes |
 | Liste | Recherche, filtres, tri SQL et pagination des tickets |
 | Détail | Informations du ticket, références liées et historique |
@@ -21,15 +23,25 @@ L’objectif pédagogique est de relier ces besoins à une architecture MVC, aux
 
 ## Rôles et règles métier
 
-| Action | Employé | Administrateur |
-| --- | --- | --- |
-| Créer un ticket | Pour lui-même | Pour lui-même |
-| Consulter un ticket actif | Ses propres tickets | Tous les tickets |
-| Modifier titre, description, catégorie et priorité | Ses tickets au statut **Ouvert** | Tous les tickets actifs |
-| Modifier le statut | Non | Oui, via l’action dédiée |
-| Corbeille, restauration, purge et journal | Non | Oui |
-| Liste des utilisateurs | Non | Oui |
-| Profil et notifications | Son propre compte | Son propre compte |
+Le **visiteur** peut s’inscrire, se connecter, vérifier son adresse ou demander une réinitialisation. L’inscription publique attribue toujours **EMPLOYE**. Le visiteur n’est pas enregistré dans la table des rôles.
+
+| Action | EMPLOYE | GESTIONNAIRE | ADMIN |
+| --- | --- | --- | --- |
+| Consulter et créer des clients, modifier les clients actifs | Oui | Oui | Oui |
+| Consulter les catégories et produits | Fiches non archivées, produits actifs | Catalogue complet | Catalogue complet |
+| Créer ou éditer le catalogue | Non | Oui | Oui |
+| Archiver et restaurer des fiches commerciales, consulter leur journal | Non | Oui | Oui |
+| Créer un ticket | Pour lui-même | Pour lui-même | Pour lui-même |
+| Consulter les tickets actifs et le tableau de bord | Son périmètre | Global | Global |
+| Éditer les champs génériques d’un ticket | Ses tickets ouverts | Ses tickets ouverts | Tous les tickets actifs |
+| Modifier le statut d’un ticket | Non | Oui | Oui |
+| Corbeille, restauration, purge et journal des tickets | Non | Non | Oui |
+| Consulter les comptes et attribuer des rôles | Non | Non | Oui |
+| Profil et notifications | Son compte | Son compte | Son compte |
+
+Un administrateur attribue un rôle dans **Utilisateurs → Modifier le rôle**. La confirmation est protégée par CSRF et journalisée. Seul un compte dont l’adresse e-mail est vérifiée peut recevoir le rôle ADMIN. Le dernier administrateur vérifié ne peut pas être rétrogradé. Les permissions relisent le rôle en base, y compris avec une session déjà ouverte.
+
+Les fiches commerciales sont archivées et restaurées. Une catégorie avec des produits ou services actifs doit être libérée avant son archivage. Un produit restauré doit avoir une catégorie active. Un service a un stock nul au sens SQL (`NULL`). Les prix sont des entiers en ariary. Les références et les prix historiques des lignes de commande sont conservés. Aucun écran de purge commerciale n’est proposé.
 
 Le propriétaire, la date de création et le statut initial **Ouvert** sont déterminés côté serveur. Un ticket en corbeille ne peut pas être modifié. La création ou modification et son historique sont atomiques ; un enregistrement sans changement n’ajoute aucun événement. Une version du formulaire protège contre l’écrasement d’une modification concurrente. Un identifiant de soumission empêche de créer deux tickets avec le même formulaire.
 
@@ -186,10 +198,13 @@ Un second passage ignore les migrations déjà appliquées. Garder la sauvegarde
 
 ## Données et comptes de démonstration facultatifs
 
-Uniquement sur une base locale dédiée, après les migrations, et en remplaçant le chemin si nécessaire :
+Utiliser une base de démonstration séparée. Ne charger aucun seed dans la base historique.
 
 ```bash
-sqlite3 database/helpdesk.sqlite < database/seed_test.sql
+DB_SQLITE_PATH=database/demo-commerce.sqlite php runway migrate
+sqlite3 database/demo-commerce.sqlite < database/seed_test.sql
+sqlite3 database/demo-commerce.sqlite < database/seed_commerce_demo.sql
+DB_SQLITE_PATH=database/demo-commerce.sqlite composer start
 ```
 
 Les adresses de développement réservées sont :
@@ -198,10 +213,11 @@ Les adresses de développement réservées sont :
 | --- | --- |
 | Administrateur | `admin@example.com` |
 | Employé | `jean@example.com` |
+| Gestionnaire | `gestionnaire@example.test` |
 
-Le fichier contient des mots de passe hachés ; leur valeur d’origine en clair n’est pas documentée. Utiliser **Mot de passe oublié** avec Mailpit pour définir un mot de passe local choisi par le développeur. Aucun mot de passe administrateur commun n’est ajouté au code. Les comptes existants portant ces adresses ne sont pas remplacés par le script.
+Les seeds installent des hachages de démonstration pour une base dédiée. Utiliser **Mot de passe oublié** avec Mailpit pour définir un mot de passe local unique. Le test HTTP commercial génère un mot de passe à chaque exécution et remplace les hachages des trois comptes de test uniquement dans sa base temporaire. Les seeds préservent les comptes existants portant ces adresses.
 
-Le script ajoute des tickets de démonstration avec historique. Ne pas l’exécuter sur une base réelle ni le confondre avec une migration.
+Le premier seed ajoute les tickets et leurs événements. Le second ajoute les fiches commerciales fictives et un compte gestionnaire utilisant le hash du compte employé de démonstration. Les référentiels obligatoires et les rôles viennent de Runway. Le fichier `database/schema.sql` reste un schéma historique de départ pour tester les mises à niveau. Runway est la procédure d’installation et de mise à niveau officielle.
 
 ## Tests et vérifications
 
@@ -211,6 +227,7 @@ composer analyse
 composer check
 node --test tests/js/feedback.test.cjs
 python3 tests/http/helpdesk_smoke.py
+python3 tests/http/commerce_smoke.py
 ```
 
 `composer check` regroupe PHPUnit et PHPStan niveau 8. Le script HTTP crée ses propres bases SQLite, comptes, sessions et serveur sur un port libre, puis nettoie ses ressources. Il teste aussi une copie de `database/before-ticket-trash-20261205.sqlite` si cette sauvegarde locale est disponible. Il ne migre jamais la base réelle.
@@ -253,4 +270,4 @@ Ne pas recopier `config_sample.php` sur une configuration existante. Comparer le
 - Le fonctionnement natif des formulaires est couvert en HTTP. Le contrôle visuel Chrome avec et sans JavaScript reste nécessaire si les permissions de pilotage du navigateur sont indisponibles.
 - Le projet vise SQLite et une installation universitaire locale à la racine du serveur. Il ne fournit ni API métier publique ni service de notification externe.
 
-Les résultats réellement exécutés et le verdict de livraison figurent dans `rapport-final-corrections-helpdesk.txt`.
+Le [guide de passation de la partie 2](PARTIE_2_BINOME.md) décrit les tables, la tarification, les permissions et les tâches restantes. Les audits historiques restent disponibles dans le dépôt.

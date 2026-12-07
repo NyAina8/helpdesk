@@ -30,3 +30,5 @@
 *.orig
 *.rej
 __pycache__/
+
+.DS_Store

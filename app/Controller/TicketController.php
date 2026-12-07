@@ -108,6 +108,7 @@ class TicketController
         $idUtilisateur = (int) $user['id'];
 
         $estAdmin = $this->role->estAdmin($idUtilisateur);
+        $vueGlobale = $estAdmin || $this->role->estGestionnaire($idUtilisateur);
 
         try {
             $parametres = $this->parametresListe();
@@ -120,7 +121,7 @@ class TicketController
 
         $total = $this->ticket->compter(
             $idUtilisateur,
-            $estAdmin,
+            $vueGlobale,
             $parametres
         );
 
@@ -134,7 +135,7 @@ class TicketController
 
         $tickets = $this->ticket->lister(
             $idUtilisateur,
-            $estAdmin,
+            $vueGlobale,
             $parametres,
             $parametres['tri'],
             $parametres['ordre'],
@@ -145,6 +146,7 @@ class TicketController
         $this->app->render('tickets/index.php', [
             'user' => $user,
             'estAdmin' => $estAdmin,
+            'vueGlobale' => $vueGlobale,
             'titre' => 'Tickets',
             'tickets' => $tickets,
             'categories' => $this->ticket->getCategories(),
@@ -185,11 +187,12 @@ class TicketController
         }
 
         $estAdmin = $this->role->estAdmin((int) $user['id']);
+        $peutChangerStatut = $estAdmin || $this->role->estGestionnaire((int) $user['id']);
 
         $estProprietaire =
             (int) $ticket['id_utilisateur'] === (int) $user['id'];
 
-        if (!$estAdmin && !$estProprietaire) {
+        if (!$peutChangerStatut && !$estProprietaire) {
             $this->app->halt(403, 'Accès interdit.');
             return;
         }
@@ -214,7 +217,9 @@ class TicketController
             'historique' => $historique,
             'user' => $user,
             'estAdmin' => $estAdmin,
-            'statuts' => $estAdmin
+            'peutChangerStatut' => $peutChangerStatut,
+            'peutModifierTicket' => $estAdmin || ($estProprietaire && $ticket['statut'] === 'Ouvert'),
+            'statuts' => $peutChangerStatut
                 ? $this->ticket->getStatuts()
                 : [],
             'titre' => $ticket['titre'],
@@ -233,7 +238,7 @@ class TicketController
     {
         $user = $this->session->get('utilisateur');
 
-        if (!$user || !$this->role->estAdmin((int) $user['id'])) {
+        if (!$user || (!$this->role->estAdmin((int) $user['id']) && !$this->role->estGestionnaire((int) $user['id']))) {
             $this->app->halt(403, 'Accès interdit.');
             return;
         }
@@ -276,9 +281,13 @@ class TicketController
 
             $resultat = $this->ticket->changerStatut(
                 $idTicket,
-                $idStatut
+                $idStatut,
+                (int) $user['id']
             );
 
+        } catch (\DomainException $e) {
+            $this->app->halt($e->getCode(), $e->getMessage());
+            return;
         } catch (\PDOException $e) {
 
             $code = (int) ($e->errorInfo[1] ?? 0);

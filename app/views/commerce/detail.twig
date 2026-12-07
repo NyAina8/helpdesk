@@ -1,0 +1,56 @@
+{% extends 'layout.twig' %}
+{% block title %}{{ fiche.nom }} — HelpDesk{% endblock %}
+{% block breadcrumb %}
+<nav aria-label="{{ t('Fil d’Ariane') }}"><a href="{{ base_url }}">{{ t('Accueil') }}</a> &gt; <a href="{{ liste_url }}">{{ t(titre_module) }}</a> &gt; {{ fiche.nom }}</nav>
+{% endblock %}
+{% block body %}
+<h1>{{ fiche.nom }}{% if fiche.prenom|default('') %} {{ fiche.prenom }}{% endif %}</h1>
+{% if fiche.date_suppression %}<p role="status">{{ t('Cette fiche est archivée.') }}</p>{% endif %}
+<dl>
+    {% if entite == 'client' %}
+        <dt>{{ t('Type') }}</dt><dd>{{ t(fiche.type) }}</dd>
+        <dt>{{ t('E-mail') }}</dt><dd>{{ fiche.email|default('—') }}</dd>
+        <dt>{{ t('Téléphone') }}</dt><dd>{{ fiche.telephone }}</dd>
+        <dt>{{ t('Adresse') }}</dt><dd>{{ fiche.adresse|default('—')|nl2br }}</dd>
+        {% if commandes > 0 %}<dt>{{ t('Commandes liées') }}</dt><dd>{{ commandes }}</dd>{% endif %}
+    {% else %}
+        <dt>{{ t('Description') }}</dt><dd>{{ fiche.description|default('—')|nl2br }}</dd>
+    {% endif %}
+    {% if entite == 'produit' %}
+        <dt>{{ t('Référence') }}</dt><dd>{{ fiche.reference }}</dd>
+        <dt>{{ t('Catégorie commerciale') }}</dt><dd>{{ fiche.categorie }}</dd>
+        <dt>{{ t('Type') }}</dt><dd>{{ t(fiche.type) }}</dd>
+        <dt>{{ t('Prix en ariary') }}</dt><dd>{{ fiche.prix_ariary }} Ar</dd>
+        {% if fiche.type == 'produit' %}<dt>{{ t('Stock') }}</dt><dd>{{ fiche.stock }}</dd>{% endif %}
+        <dt>{{ t('Disponibilité') }}</dt><dd>{{ t(fiche.actif and (fiche.type == 'service' or fiche.stock > 0) ? 'Disponible' : 'Indisponible') }}</dd>
+        <dt>{{ t('État') }}</dt><dd>{{ t(fiche.actif ? 'Actif' : 'Inactif') }}</dd>
+    {% endif %}
+    <dt>{{ t('Date de création') }}</dt><dd>{{ fiche.date_creation }} (UTC)</dd>
+    <dt>{{ t('Date de modification') }}</dt><dd>{{ fiche.date_modification }} (UTC)</dd>
+</dl>
+{% if entite == 'categorie_commerciale' %}
+<p><a href="{{ base_url }}produits?categorie={{ fiche.id_categorie_commerciale }}">{{ t('Voir les produits associés') }}</a></p>
+{% endif %}
+{% set adresse = racine ~ '/' ~ attribute(fiche, cle_id) %}
+<ul>
+    {% if not fiche.date_suppression %}
+        {% if permissions.modifier %}<li><a href="{{ adresse }}/modifier?{{ contexte }}">{{ t('Modifier') }}</a></li>{% endif %}
+        {% if permissions.archiver %}<li><a href="{{ adresse }}/archiver?{{ contexte }}">{{ t('Archiver') }}</a></li>{% endif %}
+    {% elseif permissions.restaurer %}
+        <li><a href="{{ adresse }}/restaurer?{{ contexte }}">{{ t('Restaurer') }}</a></li>
+    {% endif %}
+    <li><a href="{{ liste_url }}">{{ t('Retour à la liste') }}</a></li>
+</ul>
+{% if historique %}
+<h2>{{ t('Journal de la fiche') }}</h2>
+<ol>
+    {% for evenement in historique %}
+    <li>{{ evenement.date_action }} (UTC) — {{ t(evenement.action) }} — {{ evenement.prenom }} {{ evenement.nom }}
+    {% if evenement.detail %}
+        <ul>{% for champ in evenement.detail|split(', ') %}<li>{{ t(champ) }}</li>{% endfor %}</ul>
+    {% endif %}
+    </li>
+    {% endfor %}
+</ol>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,82 @@
+{% extends 'layout.twig' %}
+{% block title %}{{ t(titre_module) }} — HelpDesk{% endblock %}
+{% block body %}
+<h1>{{ t(titre_module) }}{% if filtres.archives %} — {{ t('Archives') }}{% endif %}</h1>
+{% if permissions.creer and not filtres.archives %}
+<p><a href="{{ racine }}/nouveau?{{ contexte }}">{{ t('Créer une fiche') }}</a></p>
+{% endif %}
+{% if permissions.archives %}
+<p><a href="{{ racine }}?{{ filtres|merge({archives: not filtres.archives, page: 1})|url_encode }}">{{ t(filtres.archives ? 'Afficher les fiches actives' : 'Afficher les archives') }}</a></p>
+{% endif %}
+<form method="get" action="{{ racine }}">
+    {% if filtres.archives %}<input type="hidden" name="archives" value="1">{% endif %}
+    <label for="q">{{ t('Recherche') }}</label>
+    <input id="q" name="q" type="search" maxlength="200" value="{{ filtres.q }}">
+    {% if types %}
+    <label for="type">{{ t('Type') }}</label>
+    <select id="type" name="type">
+        <option value="">{{ t('Tous') }}</option>
+        {% for type in types %}<option value="{{ type }}" {{ filtres.type == type ? 'selected' : '' }}>{{ t(type) }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    {% if entite == 'produit' %}
+    <label for="categorie">{{ t('Catégorie commerciale') }}</label>
+    <select id="categorie" name="categorie">
+        <option value="0">{{ t('Toutes') }}</option>
+        {% for categorie in categories %}
+        <option value="{{ categorie.id_categorie_commerciale }}" {{ filtres.categorie == categorie.id_categorie_commerciale ? 'selected' : '' }}>{{ categorie.nom }}</option>
+        {% endfor %}
+    </select>
+    <label for="disponibilite">{{ t('Disponibilité') }}</label>
+    <select id="disponibilite" name="disponibilite">
+        <option value="">{{ t('Toutes') }}</option>
+        <option value="disponible" {{ filtres.disponibilite == 'disponible' ? 'selected' : '' }}>{{ t('Disponible') }}</option>
+        <option value="indisponible" {{ filtres.disponibilite == 'indisponible' ? 'selected' : '' }}>{{ t('Indisponible') }}</option>
+    </select>
+    {% endif %}
+    {% set libelles_tri = {nom: 'Nom', date_creation: 'Date de création', reference: 'Référence', prix_ariary: 'Prix en ariary', stock: 'Stock'} %}
+    <label for="tri">{{ t('Trier par') }}</label>
+    <select id="tri" name="tri">
+        {% for tri in tris %}<option value="{{ tri }}" {{ filtres.tri == tri ? 'selected' : '' }}>{{ t(libelles_tri[tri]) }}</option>{% endfor %}
+    </select>
+    <label for="ordre">{{ t('Ordre') }}</label>
+    <select id="ordre" name="ordre">
+        <option value="asc" {{ filtres.ordre == 'asc' ? 'selected' : '' }}>{{ t('Croissant') }}</option>
+        <option value="desc" {{ filtres.ordre == 'desc' ? 'selected' : '' }}>{{ t('Décroissant') }}</option>
+    </select>
+    <button type="submit">{{ t('Filtrer') }}</button>
+    <a href="{{ racine }}{{ filtres.archives ? '?archives=1' : '' }}">{{ t('Réinitialiser') }}</a>
+</form>
+
+{% if resultat.lignes is empty %}
+<p role="status">{{ t('Aucune fiche à afficher.') }}</p>
+{% else %}
+<table>
+    <caption>{{ t(titre_module) }} · {{ resultat.total }}</caption>
+    <thead><tr>
+        <th scope="col">{{ t('Nom') }}</th>
+        {% if entite == 'client' %}<th scope="col">{{ t('Type') }}</th><th scope="col">{{ t('Téléphone') }}</th>{% endif %}
+        {% if entite == 'produit' %}<th scope="col">{{ t('Référence') }}</th><th scope="col">{{ t('Catégorie commerciale') }}</th><th scope="col">{{ t('Prix en ariary') }}</th><th scope="col">{{ t('Disponibilité') }}</th>{% endif %}
+    </tr></thead>
+    <tbody>
+    {% for fiche in resultat.lignes %}
+        <tr>
+            <td><a href="{{ racine }}/{{ attribute(fiche, cle_id) }}?{{ contexte }}">{{ fiche.nom }}{% if fiche.prenom|default('') %} {{ fiche.prenom }}{% endif %}</a></td>
+            {% if entite == 'client' %}<td>{{ t(fiche.type) }}</td><td>{{ fiche.telephone }}</td>{% endif %}
+            {% if entite == 'produit' %}
+            <td>{{ fiche.reference }}</td><td>{{ fiche.categorie }}</td><td>{{ fiche.prix_ariary }} Ar</td>
+            <td>{{ t(fiche.actif and (fiche.type == 'service' or fiche.stock > 0) ? 'Disponible' : 'Indisponible') }}</td>
+            {% endif %}
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% if resultat.pages > 1 %}
+<nav aria-label="{{ t('Pagination') }}">
+    {% if resultat.page > 1 %}<a href="{{ racine }}?{{ filtres|merge({page: resultat.page - 1})|url_encode }}">{{ t('Page précédente') }}</a>{% endif %}
+    <span aria-current="page">{{ resultat.page }} / {{ resultat.pages }}</span>
+    {% if resultat.page < resultat.pages %}<a href="{{ racine }}?{{ filtres|merge({page: resultat.page + 1})|url_encode }}">{{ t('Page suivante') }}</a>{% endif %}
+</nav>
+{% endif %}
+{% endif %}
+{% endblock %}

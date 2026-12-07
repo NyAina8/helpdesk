@@ -1,0 +1,52 @@
+{% extends 'layout.twig' %}
+{% block title %}{{ t(edition ? 'Modifier la fiche' : 'Créer une fiche') }} — HelpDesk{% endblock %}
+{% block breadcrumb %}
+<nav aria-label="{{ t('Fil d’Ariane') }}"><a href="{{ base_url }}">{{ t('Accueil') }}</a> &gt; <a href="{{ liste_url }}">{{ t(titre_module) }}</a> &gt; {{ t(edition ? 'Modifier la fiche' : 'Créer une fiche') }}</nav>
+{% endblock %}
+{% block body %}
+<h1>{{ t(edition ? 'Modifier la fiche' : 'Créer une fiche') }} — {{ t(titre_module) }}</h1>
+{% if erreur %}<p id="erreur" role="alert">{{ t(erreur) }}</p>{% endif %}
+<form method="post" action="{{ action_url }}" {% if erreur %}aria-describedby="erreur"{% endif %}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="jeton" value="{{ jeton }}">
+    <input type="hidden" name="version" value="{{ version }}">
+    {% if types %}
+        <p><label for="type">{{ t('Type') }}</label>
+        <select name="type" id="type" required>
+            {% for type in types %}<option value="{{ type }}" {{ fiche.type == type ? 'selected' : '' }}>{{ t(type) }}</option>{% endfor %}
+        </select></p>
+    {% endif %}
+    {% if entite == 'produit' %}
+    <p><label for="reference">{{ t('Référence') }}</label>
+        <input id="reference" name="reference" value="{{ fiche.reference|default('') }}" required minlength="2" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9._\-]{1,39}"></p>
+    {% endif %}
+    <p><label for="nom">{{ t(entite == 'client' ? 'Nom ou raison sociale' : 'Nom') }}</label>
+        <input id="nom" name="nom" value="{{ fiche.nom|default('') }}" required minlength="2" maxlength="120"></p>
+    {% if entite == 'client' %}
+        <p><label for="prenom">{{ t('Prénom (particulier)') }}</label><input id="prenom" name="prenom" maxlength="120" value="{{ fiche.prenom|default('') }}"></p>
+        <p><label for="email">{{ t('E-mail') }}</label><input id="email" name="email" type="email" maxlength="254" value="{{ fiche.email|default('') }}"></p>
+        <p><label for="telephone">{{ t('Téléphone') }}</label><input id="telephone" name="telephone" type="tel" required minlength="6" maxlength="30" value="{{ fiche.telephone|default('') }}"></p>
+        <p><label for="adresse">{{ t('Adresse') }}</label><textarea id="adresse" name="adresse" maxlength="500" rows="3">{{ fiche.adresse|default('') }}</textarea></p>
+    {% else %}
+        <p><label for="description">{{ t('Description') }}</label><textarea id="description" name="description" maxlength="5000" rows="5">{{ fiche.description|default('') }}</textarea></p>
+    {% endif %}
+    {% if entite == 'produit' %}
+        <p><label for="id_categorie_commerciale">{{ t('Catégorie commerciale') }}</label>
+        <select name="id_categorie_commerciale" id="id_categorie_commerciale" required>
+            <option value="">{{ t('Choisir une catégorie') }}</option>
+            {% for categorie in categories %}
+            <option value="{{ categorie.id_categorie_commerciale }}" {{ fiche.id_categorie_commerciale|default(0) == categorie.id_categorie_commerciale ? 'selected' : '' }}>{{ categorie.nom }}</option>
+            {% endfor %}
+        </select></p>
+        <p><label for="prix_ariary">{{ t('Prix en ariary') }}</label><input id="prix_ariary" name="prix_ariary" type="number" min="0" max="1000000000" step="1" required value="{{ fiche.prix_ariary ?? '' }}"></p>
+        <p><label for="stock">{{ t('Stock') }}</label><input id="stock" name="stock" type="number" min="0" max="1000000" step="1" aria-describedby="aide-stock" value="{{ fiche.stock ?? '' }}">
+        <small id="aide-stock">{{ t('Obligatoire pour un produit physique. Ignoré pour un service.') }}</small></p>
+        <p><label for="actif">{{ t('État') }}</label><select id="actif" name="actif" required>
+            <option value="1" {{ fiche.actif|default(1) == 1 ? 'selected' : '' }}>{{ t('Actif') }}</option>
+            <option value="0" {{ fiche.actif|default(1) == 0 ? 'selected' : '' }}>{{ t('Inactif') }}</option>
+        </select></p>
+    {% endif %}
+    <button type="submit">{{ t('Enregistrer') }}</button>
+    <a href="{{ annuler_url }}">{{ t('Annuler') }}</a>
+</form>
+{% endblock %}

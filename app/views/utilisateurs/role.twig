@@ -1,0 +1,19 @@
+{% extends 'layout.twig' %}
+{% block title %}{{ t('Modifier le rôle') }} — HelpDesk{% endblock %}
+{% block body %}
+<h1>{{ t('Modifier le rôle') }}</h1>
+<p>{{ compte.prenom }} {{ compte.nom }} ({{ compte.email }})</p>
+<form method="post" action="{{ base_url }}utilisateurs/{{ id }}/role">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="ancien" value="{{ compte.role }}">
+    <p><label for="role">{{ t('Rôle') }}</label>
+    <select name="role" id="role">
+        {% for role in roles %}
+        <option value="{{ role }}" {{ compte.role == role ? 'selected' : '' }}>{{ t(role) }}</option>
+        {% endfor %}
+    </select></p>
+    <p><label><input type="checkbox" name="confirmer" value="1" required> {{ t('Je confirme le changement de rôle.') }}</label></p>
+    <button type="submit">{{ t('Enregistrer') }}</button>
+    <a href="{{ base_url }}utilisateurs">{{ t('Annuler') }}</a>
+</form>
+{% endblock %}

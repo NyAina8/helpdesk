@@ -22,10 +22,13 @@ $translate ??= [$translator, 'text'];
 
         <nav>
             <a href="/"><?= htmlspecialchars($translate('Tableau de bord')) ?></a> |
+            <a href="/clients"><?= htmlspecialchars($translate('Clients')) ?></a> |
+            <a href="/categories-commerciales"><?= htmlspecialchars($translate('Catégories commerciales')) ?></a> |
+            <a href="/produits"><?= htmlspecialchars($translate('Produits et services')) ?></a> |
             <a href="/profil"><?= htmlspecialchars($translate('Profil et paramètres')) ?></a> |
 
             <a href="<?= htmlspecialchars($urlRetour ?? '/tickets') ?>">
-                <?= $estAdmin ? $translate('Tous les tickets') : $translate('Mes tickets') ?>
+                <?= ($estAdmin || ($role_courant ?? null) === 'GESTIONNAIRE') ? $translate('Tous les tickets') : $translate('Mes tickets') ?>
             </a>
 
             | <a href="/tickets/nouveau"><?= htmlspecialchars($translate('Créer un ticket')) ?></a>
@@ -41,7 +44,7 @@ $translate ??= [$translator, 'text'];
             <?= htmlspecialchars($translate('Connecté en tant que :')) ?>
             <?= htmlspecialchars($user['prenom']) ?>
             <?= htmlspecialchars($user['nom']) ?>
-            (<?= $estAdmin ? $translate('Administrateur') : $translate('Employé') ?>)
+            (<?= $estAdmin ? $translate('Administrateur') : (($role_courant ?? null) === 'GESTIONNAIRE' ? $translate('Gestionnaire') : $translate('Employé')) ?>)
         </p>
 
         <form action="/logout" method="POST">

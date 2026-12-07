@@ -1,0 +1,18 @@
+{% extends 'layout.twig' %}
+{% block title %}{{ t(archiver ? 'Archiver' : 'Restaurer') }} — HelpDesk{% endblock %}
+{% block breadcrumb %}
+<nav aria-label="{{ t('Fil d’Ariane') }}"><a href="{{ base_url }}">{{ t('Accueil') }}</a> &gt; <a href="{{ liste_url }}">{{ t(titre_module) }}</a> &gt; <a href="{{ annuler_url }}">{{ fiche.nom }}</a></nav>
+{% endblock %}
+{% block body %}
+<h1>{{ t(archiver ? 'Archiver' : 'Restaurer') }} {{ fiche.nom }}</h1>
+{% if erreur %}<p role="alert">{{ t(erreur) }}</p>{% endif %}
+<p>{{ t('Les données liées et les journaux sont conservés.') }}</p>
+<form action="{{ action_url }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="jeton" value="{{ jeton }}">
+    <input type="hidden" name="version" value="{{ fiche.version }}">
+    <p><label><input name="confirmer" type="checkbox" value="1" required> {{ t('Je confirme cette action.') }}</label></p>
+    <button type="submit">{{ t(archiver ? 'Archiver' : 'Restaurer') }}</button>
+    <a href="{{ annuler_url }}">{{ t('Annuler') }}</a>
+</form>
+{% endblock %}

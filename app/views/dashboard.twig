@@ -13,7 +13,7 @@
     <a href="{{ base_url }}">{{ t('30 derniers jours') }}</a>
 </form>
 <p>{{ t('Tickets créés du') }} {{ period.debut }} {{ t('au') }} {{ period.fin }}{{ t(', bornes incluses. Maximum : 366 jours.') }}</p>
-<p>{{ t('Source : tickets de l’application, hors corbeille ;') }} {{ estAdmin ? t('tous les utilisateurs') : t('vos tickets uniquement') }}{{ t('. État actuel des tickets, calculé le') }} <time>{{ updated }}</time>{{ t('. Les statuts ne représentent pas leur état historique à la fin de la période.') }}</p>
+<p>{{ t('Source : tickets de l’application, hors corbeille ;') }} {{ vue_globale|default(estAdmin) ? t('tous les utilisateurs') : t('vos tickets uniquement') }}{{ t('. État actuel des tickets, calculé le') }} <time>{{ updated }}</time>{{ t('. Les statuts ne représentent pas leur état historique à la fin de la période.') }}</p>
 <section aria-labelledby="indicateurs">
     <h2 id="indicateurs">{{ t('Indicateurs clés') }}</h2>
     <dl>

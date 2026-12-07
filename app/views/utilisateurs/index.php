@@ -20,6 +20,7 @@ $translate ??= [$translator, 'text'];
             <th><?= htmlspecialchars($translate('Prénom')) ?></th>
             <th>Email</th>
             <th><?= htmlspecialchars($translate('Rôle')) ?></th>
+            <th><?= htmlspecialchars($translate('Actions')) ?></th>
         </tr>
     </thead>
 
@@ -31,6 +32,7 @@ $translate ??= [$translator, 'text'];
                 <td><?= htmlspecialchars($u['prenom']) ?></td>
                 <td><?= htmlspecialchars($u['email']) ?></td>
                 <td><?= htmlspecialchars($translate($u['role'])) ?></td>
+                <td><a href="/utilisateurs/<?= (int) $u['id_utilisateur'] ?>/role"><?= htmlspecialchars($translate('Modifier le rôle')) ?></a></td>
             </tr>
         <?php endforeach; ?>
     </tbody>

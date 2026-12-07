@@ -111,7 +111,9 @@ $notifications = $db instanceof SimplePdo ? new \App\Utils\Notifications($db) : 
 $user = $session->get('utilisateur');
 $unread = $notifications !== null && is_array($user) ? $notifications->unread((int) $user['id']) : 0;
 $twig->addGlobal('unread_notifications', $unread);
-$twig->addGlobal('current_admin', $db instanceof SimplePdo && is_array($user) ? (new \App\Model\Role($db))->estAdmin((int) $user['id']) : false);
+$roleCourant = $db instanceof SimplePdo && is_array($user) ? (new \App\Model\Role($db))->nom((int) $user['id']) : null;
+$twig->addGlobal('current_admin', $roleCourant === 'ADMIN');
+$app->view()->set('role_courant', $roleCourant);
 $app->view()->set('unread_notifications', $unread);
 
 $app->before('render', function () use ($app, $twig) {

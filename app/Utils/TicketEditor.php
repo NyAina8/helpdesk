@@ -36,7 +36,7 @@ class TicketEditor
                 $stmt = $this->db->prepare('SELECT r.libelle FROM utilisateur u JOIN role r ON r.id_role = u.id_role WHERE u.id_utilisateur = ?');
                 $stmt->execute([$actor]);
                 $role = $stmt->fetchColumn();
-                if (!in_array($role, ['ADMIN', 'EMPLOYE'], true)) {
+                if (!in_array($role, \App\Model\Role::ROLES, true)) {
                     throw new DomainException('Accès interdit.', 403);
                 }
                 foreach (['categorie' => $category, 'priorite' => $priority] as $table => $value) {

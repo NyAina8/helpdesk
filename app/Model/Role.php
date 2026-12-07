@@ -8,23 +8,43 @@ use flight\database\SimplePdo;
 
 class Role
 {
-    public function __construct(
-        private SimplePdo $db
-    ) {}
+    public const ROLES = ['EMPLOYE', 'GESTIONNAIRE', 'ADMIN'];
+
+    public function __construct(private SimplePdo $db) {}
+
+    public function nom(int $idUtilisateur): ?string
+    {
+        $stmt = $this->db->prepare('SELECT r.libelle FROM utilisateur u JOIN role r USING (id_role) WHERE u.id_utilisateur = ?');
+        $stmt->execute([$idUtilisateur]);
+        $role = $stmt->fetchColumn();
+        return is_string($role) ? $role : null;
+    }
 
     public function estAdmin(int $idUtilisateur): bool
     {
-        $sql = "SELECT r.libelle
-                FROM utilisateur u
-                JOIN role r ON r.id_role = u.id_role
-                WHERE u.id_utilisateur = :id";
+        return $this->nom($idUtilisateur) === 'ADMIN';
+    }
 
-        $stmt = $this->db->prepare($sql);
+    public function estGestionnaire(int $idUtilisateur): bool
+    {
+        return $this->nom($idUtilisateur) === 'GESTIONNAIRE';
+    }
 
-        $stmt->execute([
-            'id' => $idUtilisateur
-        ]);
+    public function peutTraiterTickets(int $idUtilisateur): bool
+    {
+        return $this->estAdmin($idUtilisateur) || $this->estGestionnaire($idUtilisateur);
+    }
 
-        return $stmt->fetchColumn() === 'ADMIN';
+    public static function permetCommerce(?string $role, string $entite, string $action): bool
+    {
+        if (!in_array($role, self::ROLES, true)) {
+            return false;
+        }
+        return match ($action) {
+            'consulter' => true,
+            'creer', 'modifier' => $entite === 'client' || $role !== 'EMPLOYE',
+            'archiver', 'restaurer', 'archives' => $role !== 'EMPLOYE',
+            default => false,
+        };
     }
 }

@@ -40,7 +40,8 @@ class HomeController
             return;
         }
         $admin = $this->role->estAdmin((int) $user['id']);
-        $rows = $this->ticket->dashboard((int) $user['id'], $admin, $period);
+        $vueGlobale = $admin || $this->role->estGestionnaire((int) $user['id']);
+        $rows = $this->ticket->dashboard((int) $user['id'], $vueGlobale, $period);
         $total = $resolved = $attention = 0;
         $statuses = $priorities = [];
         foreach ($rows as $row) {
@@ -65,7 +66,7 @@ class HomeController
         ksort($priorities);
         $this->app->response()->header('Cache-Control', 'no-store');
         $this->app->response()->write($this->twig->render('dashboard.twig', [
-            'user' => $user, 'estAdmin' => $admin, 'period' => $period,
+            'user' => $user, 'estAdmin' => $admin, 'vue_globale' => $vueGlobale, 'period' => $period,
             'total' => $total, 'resolved' => $resolved, 'active' => $total - $resolved,
             'notifications' => (bool) $this->profiles->get((int) $user['id'])['notifications'],
             'attention' => $attention, 'statuses' => $statuses, 'priorities' => $priorities,

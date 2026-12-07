@@ -124,7 +124,7 @@ require __DIR__ . '/../layouts/header.php';
 <section>
 
     <h3><?= htmlspecialchars($translate('Actions disponibles')) ?></h3>
-    <?php if ($estAdmin || $ticket['statut'] === 'Ouvert'): ?>
+    <?php if ($peutModifierTicket ?? ($estAdmin || $ticket['statut'] === 'Ouvert')): ?>
         <p><a href="/tickets/<?= (int) $ticket['id_ticket'] ?>/modifier?<?= htmlspecialchars($query) ?>"><?= htmlspecialchars($translate('Modifier le ticket')) ?></a></p>
     <?php endif; ?>
 
@@ -132,6 +132,9 @@ require __DIR__ . '/../layouts/header.php';
 
         <p><a href="/tickets/<?= (int) $ticket['id_ticket'] ?>/suppression?<?= htmlspecialchars($query) ?>"><?= htmlspecialchars($translate('Mettre à la corbeille')) ?></a></p>
 
+    <?php endif; ?>
+
+    <?php if ($peutChangerStatut ?? $estAdmin): ?>
         <form
             action="/tickets/<?= (int) $ticket['id_ticket'] ?>/statut?<?= htmlspecialchars($query) ?>"
             method="POST">
