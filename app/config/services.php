@@ -50,21 +50,17 @@ if (Debugger::$showBar === true && PHP_SAPI !== 'cli' && class_exists(TracyExten
     new TracyExtensionLoader($app);
 }
 
-// ---------------------------------------------------------------------------
-// Database (SimplePdo) — optional if driver is empty
-// ---------------------------------------------------------------------------
+
 $db = null;
 if (DatabaseFactory::isEnabled($config)) {
     $db = DatabaseFactory::create($config);
-    // Optional Flight::db() for ecosystem code; app layer should inject SimplePdo
+    
     $app->map('db', function () use ($db) {
         return $db;
     });
 }
 
-// ---------------------------------------------------------------------------
-// Twig
-// ---------------------------------------------------------------------------
+
 $viewsPath = $projectRoot . $ds . 'app' . $ds . 'views';
 $twigCache = $projectRoot . $ds . 'app' . $ds . 'cache' . $ds . 'twig';
 if (!is_dir($twigCache)) {
@@ -80,15 +76,10 @@ $twig = new Environment($loader, [
 
 $twig->addGlobal('csp_nonce', $nonce);
 $twig->addGlobal('app_env', $config->env());
-// Always trailing slash so {{ base_url }}posts joins correctly under subpaths
+
 $twig->addGlobal('base_url', $config->baseUrl());
 
-// Map Flight render → Twig (single documented view path)
 
-
-// ---------------------------------------------------------------------------
-// Session (flightphp/session)
-// ---------------------------------------------------------------------------
 $sessionOptions = [
     'prefix' => (string) $config->get('session.prefix', 'flight_sess_'),
     'auto_commit' => true,
@@ -105,7 +96,7 @@ $session = new Session($sessionOptions);
 
 $feedback = new \App\Utils\Feedback($session);
 $twig->addGlobal('feedback', $feedback);
-// Native PHP pages and new Twig pages share the same escaped notification fragment.
+
 $app->before('render', function () use ($app, $twig) {
     $app->response()->header('Cache-Control', 'no-store');
     $app->view()->set('feedback_html', $twig->render('partials/feedback.twig'));
@@ -130,12 +121,10 @@ $app->map('halt', function (int $code = 200, string $message = '', bool $actuall
     }
 });
 
-// ---------------------------------------------------------------------------
-// Dice + Engine substitutions (required — see Flight DI docs)
-// ---------------------------------------------------------------------------
+
 $container = new Dice();
 
-// Critical: reuse the same Engine instance; do not construct a new one
+
 $substitutions = [
     Engine::class => $app,
     Config::class => $config,
@@ -152,7 +141,7 @@ $container = $container->addRule('*', [
     'substitutions' => $substitutions,
 ]);
 
-// Shared rules for classes resolved by name (belt + suspenders)
+
 $container = $container->addRule(Config::class, ['shared' => true]);
 $container = $container->addRule(Environment::class, ['shared' => true]);
 $container = $container->addRule(Session::class, ['shared' => true]);
@@ -166,7 +155,7 @@ $app->registerContainerHandler(function ($class, $params) use ($container) {
     return $container->create($class, $params);
 });
 
-// Helper for non-route code: $app->make(SomeClass::class)
+
 $app->map('make', function ($class, $params = []) use ($container) {
     return $container->create($class, $params);
 });

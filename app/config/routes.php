@@ -23,7 +23,7 @@ use flight\net\Router;
 use flight\Session;
 use App\Model\Role;
 
-// Page 404 personnalisée
+
 $app->map('notFound', function () use ($app, $session) {
 
     $user = $session->get('utilisateur');
@@ -58,26 +58,26 @@ $app->before('start', function () use ($app) {
 
 $router->group('', function (Router $router) {
 
-    // Authentification
+    
     $router->get('/login', [AuthController::class, 'showLogin']);
     $router->post('/login', [AuthController::class, 'login']);
 
     $router->get('/register', [AuthController::class, 'showRegister']);
     $router->post('/register', [AuthController::class, 'register']);
 
-    // Vérification email
+    
     $router->get('/verify-email', [AuthController::class, 'showVerification']);
     $router->post('/verify-email', [AuthController::class, 'verifyEmail']);
     $router->post('/resend-verification', [AuthController::class, 'resendVerification']);
 
-    // Mot de passe oublié
+    
     $router->get('/forgot-password', [AuthController::class, 'showForgotPassword']);
     $router->post('/forgot-password', [AuthController::class, 'forgotPassword']);
 
     $router->get('/reset-password', [AuthController::class, 'showResetPassword']);
     $router->post('/reset-password', [AuthController::class, 'resetPassword']);
 
-    // Routes privées
+    
     $router->group('', function (Router $router) {
 
         $router->get('/', [HomeController::class, 'index']);
@@ -91,7 +91,7 @@ $router->group('', function (Router $router) {
             TicketController::class, 'show'
         ]);
 
-        // Routes administrateur
+        
         $router->group('', function (Router $router) {
 
             $router->get('/corbeille', [TicketTrashController::class, 'index']);
