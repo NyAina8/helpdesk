@@ -88,6 +88,11 @@ class HelpdeskMigrationTest extends TestCase
         $statement = $db->query('SELECT * FROM utilisateur');
         self::assertInstanceOf(\PDOStatement::class, $statement);
         $before = $statement->fetchAll();
+        $db->exec("INSERT INTO ticket (titre, description, id_utilisateur, id_categorie, id_statut, id_priorite)
+            SELECT 'Ancien ticket', 'Conserver', id_utilisateur, 1, 1, 1 FROM utilisateur");
+        $db->exec("INSERT INTO historique_ticket (action, description, id_ticket) VALUES ('Création', 'Ancien événement', 1)");
+        $tickets = $db->fetchAll('SELECT * FROM ticket');
+        $history = $db->fetchAll('SELECT * FROM historique_ticket');
         $db->exec('DROP TABLE tentative_connexion');
 
         $this->migrate($db);
@@ -95,6 +100,9 @@ class HelpdeskMigrationTest extends TestCase
         $statement = $db->query('SELECT * FROM utilisateur');
         self::assertInstanceOf(\PDOStatement::class, $statement);
         self::assertSame($before, $statement->fetchAll());
+        self::assertEquals($tickets, $db->fetchAll('SELECT * FROM ticket'));
+        self::assertEquals($history, $db->fetchAll('SELECT * FROM historique_ticket'));
+        self::assertCount(0, $db->fetchAll('PRAGMA foreign_key_check'));
         self::assertSame(2, (int) $db->fetchField('SELECT COUNT(*) FROM role'));
         self::assertSame(5, (int) $db->fetchField('SELECT COUNT(*) FROM categorie'));
         (new TentativeConnexion($db))->nettoyer();

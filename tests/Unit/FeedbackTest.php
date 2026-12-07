@@ -35,6 +35,9 @@ class FeedbackTest extends TestCase
     private function twig(): Environment
     {
         $twig = new Environment(new FilesystemLoader(dirname(__DIR__, 2) . '/app/views'), ['strict_variables' => true]);
+        $translator = new \App\Utils\Translator();
+        $twig->addExtension($translator);
+        $twig->addGlobal('translator', $translator);
         $twig->addGlobal('base_url', '/helpdesk/');
         return $twig;
     }
@@ -91,5 +94,18 @@ class FeedbackTest extends TestCase
         self::assertStringContainsString('Erreur 403', $html);
         self::assertStringContainsString('Accès interdit &lt;script&gt;', $html);
         self::assertStringContainsString('/helpdesk/', $html);
+    }
+    public function testScriptNonceMatchesBothViewEngines(): void
+    {
+        $twig = $this->twig();
+        $twig->addGlobal('csp_nonce', 'request-nonce');
+        $html = $twig->render('errors/feedback.twig', ['status' => 403, 'message' => 'Accès interdit.', 'reference' => '']);
+        self::assertStringContainsString('<script nonce="request-nonce" src="/helpdesk/js/feedback.js" defer>', $html);
+        $csp_nonce = 'request-nonce';
+        $feedback_script_url = '/helpdesk/js/feedback.js';
+        ob_start();
+        require dirname(__DIR__, 2) . '/app/views/layouts/footer.php';
+        $html = (string) ob_get_clean();
+        self::assertStringContainsString('<script nonce="request-nonce" src="/helpdesk/js/feedback.js" defer>', $html);
     }
 }

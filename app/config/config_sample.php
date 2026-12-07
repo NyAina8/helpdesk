@@ -2,6 +2,7 @@
 
 return [
     'app' => [
+        'url' => 'http://localhost:8000',
         'env' => 'development',
         'debug' => true,
         
@@ -15,7 +16,7 @@ return [
         'dbname' => '',
         'user' => '',
         'password' => '',
-        'file_path' => __DIR__ . '/../../database.sqlite',
+        'file_path' => 'database/helpdesk.sqlite',
         'charset' => 'utf8mb4',
     ],
     'session' => [

@@ -1,24 +1,26 @@
 <?php
+$translator ??= new \App\Utils\Translator();
+$translate ??= [$translator, 'text'];
 /**
  * @var string $csrf_token
  * @var string $token
  */
 ?>
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="<?= htmlspecialchars($translator->language()) ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="referrer" content="no-referrer">
-    <title>Réinitialisation - HelpDesk</title>
+    <title><?= htmlspecialchars($translate('Réinitialisation - HelpDesk')) ?></title>
 </head>
 <body>
     <?= $feedback_html ?? '' ?>
 
-    <h1>Nouveau mot de passe</h1>
+    <h1><?= htmlspecialchars($translate('Nouveau mot de passe')) ?></h1>
 
     <?php if (isset($erreur)): ?>
-        <p role="alert"><strong>Erreur :</strong>
-            <?= htmlspecialchars($erreur) ?>
+        <p role="alert"><strong><?= htmlspecialchars($translate('Erreur :')) ?></strong>
+            <?= htmlspecialchars($translate($erreur)) ?>
         </p>
     <?php endif; ?>
 
@@ -29,26 +31,26 @@
         <input type="hidden" name="token"
                value="<?= htmlspecialchars($token) ?>">
 
-        <label>Nouveau mot de passe</label>
+        <label><?= htmlspecialchars($translate('Nouveau mot de passe')) ?></label>
         <input type="password" name="mot_de_passe"
                autocomplete="new-password" required>
 
         <br><br>
 
-        <label>Confirmer le mot de passe</label>
+        <label><?= htmlspecialchars($translate('Confirmer le mot de passe')) ?></label>
         <input type="password" name="confirmation"
                autocomplete="new-password" required>
 
         <br><br>
 
-        <button type="submit">Modifier le mot de passe</button>
+        <button type="submit"><?= htmlspecialchars($translate('Modifier le mot de passe')) ?></button>
 
     </form>
 
-    <p><a href="/login">Retour à la connexion</a></p>
+    <p><a href="/login"><?= htmlspecialchars($translate('Retour à la connexion')) ?></a></p>
 
 <?php if (isset($feedback_script_url)): ?>
-<script src="<?= htmlspecialchars($feedback_script_url) ?>" defer></script>
+<script nonce="<?= htmlspecialchars($csp_nonce ?? '') ?>" src="<?= htmlspecialchars($feedback_script_url) ?>" defer></script>
 <?php endif; ?>
 </body>
 </html>

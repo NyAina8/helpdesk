@@ -1,297 +1,256 @@
-# Flight PHP Skeleton
+# HelpDesk
 
-Official starter for [Flight PHP](https://docs.flightphp.com) — a fast, simple, extensible micro-framework.
+HelpDesk est une application universitaire d’assistance informatique. Un employé crée et suit ses tickets ; un administrateur traite les incidents, consulte les utilisateurs et gère la corbeille. L’interface reste volontairement simple, sans framework frontend ni CSS de présentation.
 
-This repository is what you get from:
+## Les dix besoins fondamentaux
 
-```bash
-composer create-project flightphp/skeleton cool-project-name
+| Besoin | Fonctionnalités |
+| --- | --- |
+| Authentification | Inscription, vérification par e-mail, connexion, déconnexion, réinitialisation du mot de passe, limitation des tentatives |
+| Autorisation | Deux rôles, contrôles côté serveur et restriction des tickets par propriétaire |
+| Navigation | Menu selon le rôle, fils d’Ariane, retours et contexte des listes |
+| Liste | Recherche, filtres, tri SQL et pagination des tickets |
+| Détail | Informations du ticket, références liées et historique |
+| Formulaire | Création et modification validées côté serveur, protection CSRF et contre les créations répétées |
+| Suppression | Corbeille, restauration, purge confirmée et journal conservé |
+| Tableau de bord | Période, indicateurs, graphiques SVG, alertes et liens filtrés |
+| Profil et paramètres | Identité, changement de mot de passe, langue et préférences persistantes |
+| Retour utilisateur | Confirmations, erreurs, états vides, chargement et notifications internes |
+
+L’objectif pédagogique est de relier ces besoins à une architecture MVC, aux transactions SQLite et aux tests de régression.
+
+## Rôles et règles métier
+
+| Action | Employé | Administrateur |
+| --- | --- | --- |
+| Créer un ticket | Pour lui-même | Pour lui-même |
+| Consulter un ticket actif | Ses propres tickets | Tous les tickets |
+| Modifier titre, description, catégorie et priorité | Ses tickets au statut **Ouvert** | Tous les tickets actifs |
+| Modifier le statut | Non | Oui, via l’action dédiée |
+| Corbeille, restauration, purge et journal | Non | Oui |
+| Liste des utilisateurs | Non | Oui |
+| Profil et notifications | Son propre compte | Son propre compte |
+
+Le propriétaire, la date de création et le statut initial **Ouvert** sont déterminés côté serveur. Un ticket en corbeille ne peut pas être modifié. La création ou modification et son historique sont atomiques ; un enregistrement sans changement n’ajoute aucun événement. Une version du formulaire protège contre l’écrasement d’une modification concurrente. Un identifiant de soumission empêche de créer deux tickets avec le même formulaire.
+
+Le changement réel de statut produit une notification interne pour le propriétaire si ses notifications facultatives sont activées. Les notifications sont consultables et marquables comme lues uniquement par leur destinataire. Désactiver cette préférence masque aussi les alertes prioritaires du tableau de bord ; les confirmations et erreurs indispensables restent affichées. Aucun e-mail métier de changement de statut n’est envoyé.
+
+Le français est la langue par défaut. Le français et l’anglais s’appliquent aux écrans et messages système. Les contenus saisis par les utilisateurs ne sont pas traduits. La préférence est enregistrée en base par compte et survit à la déconnexion. Les visiteurs peuvent choisir la langue de l’authentification avec `/login?lang=fr` ou `/login?lang=en`.
+
+## Technologies et architecture
+
+- PHP, Flight PHP, Composer et injection de dépendances Dice.
+- SQLite avec `flight\database\SimplePdo`, requêtes préparées et migrations Runway.
+- Vues PHP historiques pour l’authentification, les listes et le détail ; Twig pour les nouveaux écrans. Les deux moteurs partagent les traductions, le nonce CSP et les retours utilisateur.
+- JavaScript natif facultatif pour le chargement, les doubles clics et la fermeture des confirmations.
+- PHPMailer et Mailpit pour les e-mails locaux de vérification et de réinitialisation.
+- PHPUnit, PHPStan niveau 8, tests Node et parcours HTTP Python sans dépendance externe.
+
+```text
+app/Controller/     Actions HTTP
+app/Model/          Accès aux entités et requêtes existantes
+app/Middleware/     Session, authentification, autorisation, CSRF, en-têtes
+app/Utils/          Configuration et services métier transactionnels
+app/commands/       Commandes Runway
+app/config/         Bootstrap, routes, services et configuration
+app/views/          Vues PHP et Twig
+migrations/         Migrations SQL versionnées
+database/           Schéma de référence et données facultatives de démonstration
+public/             Seule racine web : index, routeur et JavaScript
+tests/              Tests PHP, JavaScript et HTTP
+output/             Anciens rapports d’audit conservés
 ```
 
-It is built so **you can write every line yourself**, following one clear application pattern, and so **AI coding tools succeed** when you choose to use them. Same codebase either way.
+Les conventions de contribution sont dans [AGENTS.md](AGENTS.md) et la politique de sécurité dans [SECURITY.md](SECURITY.md).
 
----
+## Prérequis
 
-## Who this is for
+- PHP **8.2 ou ultérieur** pour les dépendances actuelles, avec PDO SQLite, JSON et mbstring.
+- Composer.
+- Mailpit pour tester les e-mails locaux.
+- Node.js pour les tests JavaScript ; Python 3 pour les tests HTTP.
+- L’utilitaire `sqlite3` pour les commandes facultatives de sauvegarde et de démonstration ci-dessous.
 
-| You… | Start here |
-|------|------------|
-| Want to code the app yourself | [Quick start](#quick-start) → [How you work day to day](#how-you-work-day-to-day) → [Flight docs ↔ this skeleton](#flight-docs--this-skeleton) |
-| Use any AI coding agent | Same as above, then [AI-assisted development](#ai-assisted-development), root **`AGENTS.md`**, and **`SECURITY.md`** |
-| Are comparing to older Flight demos | [Flight docs ↔ this skeleton](#flight-docs--this-skeleton) |
-
-Flight’s **framework APIs** live in the docs and in `vendor/flightphp/core`. This skeleton’s job is a **default application layout** (folders, DI, config, views, models) so you are not inventing structure on day one.
-
----
-
-## Requirements
-
-- PHP 8.1+ recommended (app code stays careful about syntax; some deps such as Runway 1.x need 8.2+)
-- Composer
-- `ext-json`, `ext-pdo` (`pdo_sqlite` for the default database)
-
----
-
-## Create a project
+Vérifier les dépendances PHP installées avec :
 
 ```bash
-composer create-project flightphp/skeleton cool-project-name
-cd cool-project-name
+php --version
+composer check-platform-reqs
 ```
 
-That step copies `config_sample.php` → `config.php`, `.env.example` → `.env` (when present), creates cache/log dirs, and writes `.runway-config.json` if needed.
-
----
-
-## Quick start
+## Installation depuis Git
 
 ```bash
-# Optional: edit .env or app/config/config.php
-composer start
-# → http://localhost:8000
+git clone https://github.com/NyAina8/helpdesk.git
+cd helpdesk
+composer install
+php -r 'if (!file_exists("app/config/config.php")) { copy("app/config/config_sample.php", "app/config/config.php"); }'
+php -r 'if (!file_exists(".env")) { copy(".env.example", ".env"); }'
+```
 
-# Sample data (posts table + ActiveRecord example)
+Les commandes PHP ne remplacent aucun fichier existant. Sur Windows, il est également possible de copier manuellement `config_sample.php` vers `config.php` et `.env.example` vers `.env` uniquement si les fichiers de destination sont absents.
+
+`config.php` contient les valeurs locales. `.env` et la configuration locale sont exclus de Git. Ne pas y déposer de secrets dans un fichier suivi par Git.
+
+## Configuration de l’environnement
+
+Exemple local à adapter dans `.env` :
+
+```dotenv
+APP_URL=http://localhost:8000
+APP_ENV=development
+APP_DEBUG=true
+FLIGHT_BASE_URL=/
+APP_TIMEZONE=Indian/Antananarivo
+DB_DRIVER=sqlite
+DB_SQLITE_PATH=database/helpdesk.sqlite
+```
+
+`APP_URL` est l’adresse complète utilisée dans les liens des e-mails. `FLIGHT_BASE_URL` est le préfixe de déploiement de Flight ; l’installation locale décrite utilise `/`. La publication dans un sous-répertoire nécessite aussi de vérifier les liens des vues historiques.
+
+Les variables d’environnement reconnues et non vides ont priorité sur `config.php`, y compris lorsque PHP ne remplit pas `$_ENV`. Les variables non reconnues sont ignorées. Les clés de connexion MySQL du skeleton sont conservées, mais le périmètre HelpDesk et ses nouvelles migrations est **SQLite**.
+
+`SESSION_SAVE_PATH` et `SESSION_PREFIX` permettent d’isoler les sessions de test. Par défaut, les sessions utilisent le répertoire temporaire du système et le préfixe `flight_sess_`.
+
+### Chemin SQLite
+
+Le modèle de configuration utilise par défaut **`database/helpdesk.sqlite`**. Les chemins relatifs sont résolus depuis la racine du projet, pour le web comme pour Runway ; les chemins absolus et `:memory:` pour les tests sont acceptés. Les séparateurs des chemins relatifs sont adaptés au système.
+
+Un fichier local `config.php` existant reste une configuration explicite. S’il indique `database.sqlite`, cette base reste utilisée tant que `DB_SQLITE_PATH` ne la remplace pas. Ne pas changer le chemin sans identifier la base qui contient vos données.
+
+```bash
+php runway config:get database.file_path
+```
+
+Cette commande affiche la configuration **du fichier**, pas la surcharge effective de `.env`. Examiner aussi `DB_SQLITE_PATH` avant toute migration. Aucun déplacement, remplacement, effacement ou fusion de base n’est automatique.
+
+## Mailpit et démarrage
+
+Installer le binaire correspondant au système depuis la [documentation officielle Mailpit](https://mailpit.axllent.org/docs/install/), puis lancer dans un terminal séparé :
+
+```bash
+mailpit --listen 127.0.0.1:8025 --smtp 127.0.0.1:1025
+```
+
+Ouvrir [Mailpit](http://127.0.0.1:8025) pour consulter les messages. PHPMailer utilise `127.0.0.1:1025`, sans authentification SMTP, pour ce développement local. Laisser ce terminal ouvert. Il n’est pas nécessaire d’utiliser un service externe.
+
+Initialiser ensuite une **nouvelle installation** par les migrations :
+
+```bash
 php runway migrate
-# → http://localhost:8000/posts
-# → http://localhost:8000/api/posts
+composer start
 ```
 
-### Docker
+Ouvrir [HelpDesk](http://localhost:8000). Pour arrêter le serveur que vous avez lancé, utiliser `Ctrl+C` dans son terminal. Ne pas interrompre le serveur d’un autre développeur.
+
+Les migrations installent le schéma et les valeurs de référence, sans créer de compte. S’inscrire puis ouvrir le lien reçu dans Mailpit. Un administrateur de démonstration peut être chargé par l’étape facultative ci-dessous.
+
+## Reprendre une ancienne base sans perdre les données
+
+1. Identifier la base contenant réellement les utilisateurs, tickets et historiques. L’ancien chemin des besoins 1 à 5 est `database/helpdesk.sqlite` ; certaines installations ont ensuite utilisé `database.sqlite`.
+2. Garder les deux bases si elles existent. Comparer leur contenu et choisir explicitement celle à utiliser ; ne pas les fusionner.
+3. Vérifier que le fichier source existe, puis créer une sauvegarde SQLite avec **un nom neuf**. La commande `.backup` prend en compte les transactions SQLite ; une simple copie de fichier pendant des écritures peut être incomplète.
+4. Tester les migrations sur cette sauvegarde ou une autre copie isolée, puis vérifier utilisateurs, tickets, historiques et clés étrangères.
+5. Après vérification, définir `DB_SQLITE_PATH` vers la base choisie et appliquer les mêmes migrations. Ne jamais exécuter `database/schema.sql` comme procédure de mise à jour.
+
+Exemple, depuis la racine du dépôt, avec un nom de sauvegarde à rendre unique avant exécution :
 
 ```bash
-docker compose up -d
-# → http://localhost:8080
+sqlite3 database/helpdesk.sqlite ".backup 'database/helpdesk-avant-maj-AAAAMMJJ-HHMM.sqlite'"
 ```
 
-### Vagrant
+Pour tester cette copie, définir temporairement `DB_SQLITE_PATH` vers son chemin. Sur macOS/Linux :
 
 ```bash
-vagrant up
-# → http://localhost:8000
+DB_SQLITE_PATH=database/helpdesk-avant-maj-AAAAMMJJ-HHMM.sqlite php runway migrate
+sqlite3 database/helpdesk-avant-maj-AAAAMMJJ-HHMM.sqlite "PRAGMA integrity_check; PRAGMA foreign_key_check; SELECT COUNT(*) FROM utilisateur; SELECT COUNT(*) FROM ticket; SELECT COUNT(*) FROM historique_ticket;"
 ```
 
----
+Sur Windows PowerShell, définir la variable pour le processus avant la commande, puis la retirer après le contrôle :
 
-## Project structure
-
-```
-project-root/
-├── README.md             # You are here (humans first)
-├── AGENTS.md             # Root AI instructions (source of truth)
-├── SECURITY.md           # Security policy (secrets, headers, reporting)
-├── .env.example          # Documented env overlays (secrets / deploy)
-├── public/index.php      # Web entry only
-├── app/
-│   ├── config/           # bootstrap, routes, services + AGENTS.md
-│   ├── Utils/            # Config, Env, DatabaseFactory + AGENTS.md
-│   ├── Controller/       # App\Controller\* + AGENTS.md
-│   ├── Middleware/       # App\Middleware\* + AGENTS.md
-│   ├── Model/            # App\Model\* + AGENTS.md
-│   ├── commands/         # Runway CLI + AGENTS.md
-│   ├── views/            # Twig + AGENTS.md
-│   ├── cache/
-│   └── log/
-├── migrations/           # SQL + AGENTS.md
-└── tests/                # PHPUnit + AGENTS.md
+```powershell
+$env:DB_SQLITE_PATH = 'database/helpdesk-avant-maj-AAAAMMJJ-HHMM.sqlite'
+php runway migrate
+Remove-Item Env:DB_SQLITE_PATH
 ```
 
-Namespaces are **`App\…`** (PascalCase folders: `Controller`, not `controllers`). Framework code stays **`flight\…`**.
+Comparer les nombres **et les enregistrements** avec la source. `integrity_check` doit retourner `ok` et `foreign_key_check` aucune ligne. Les nouvelles tables sont notamment `ticket_corbeille`, `journal_suppression`, `utilisateur_preferences`, `ticket_soumission` et `notification`.
 
----
+Pour la base sélectionnée, vérifier à nouveau le chemin effectif dans `.env` et l’environnement du terminal, puis lancer :
 
-## How you work day to day
-
-You do not need an AI tool. The loop is:
-
-1. **Route** — add a line in `app/config/routes.php`
-2. **Controller** — class under `app/Controller/` with constructor injection
-3. **View or JSON** — Twig under `app/views/`, or `$this->app->json(...)`
-4. **Database (optional)** — migration in `migrations/`, model under `app/Model/`, inject `SimplePdo`
-
-### Minimal controller
-
-```php
-namespace App\Controller;
-
-use flight\Engine;
-
-class HelloController
-{
-    private $app;
-
-    public function __construct(Engine $app)
-    {
-        $this->app = $app;
-    }
-
-    public function index(): void
-    {
-        $this->app->render('welcome', [
-            'message' => 'Hello from a controller',
-        ]);
-    }
-}
+```bash
+php runway migrate
 ```
 
-```php
-// app/config/routes.php
-$router->get('/hello', [HelloController::class, 'index']);
+Un second passage ignore les migrations déjà appliquées. Garder la sauvegarde jusqu’à la validation complète. En cas d’échec, conserver l’erreur et la sauvegarde ; ne pas supprimer ou réinitialiser la base pour contourner le problème.
+
+## Données et comptes de démonstration facultatifs
+
+Uniquement sur une base locale dédiée, après les migrations, et en remplaçant le chemin si nécessaire :
+
+```bash
+sqlite3 database/helpdesk.sqlite < database/seed_test.sql
 ```
 
-Dice builds the controller and injects the **same** `Engine` instance used at boot (see `app/config/services.php`). That matches Flight’s dependency-injection and unit-testing guidance: prefer `$app` / injected services over the static `Flight::` facade in application classes.
+Les adresses de développement réservées sont :
 
-### Configuration
+| Rôle | Adresse |
+| --- | --- |
+| Administrateur | `admin@example.com` |
+| Employé | `jean@example.com` |
 
-Three layers:
+Le fichier contient des mots de passe hachés ; leur valeur d’origine en clair n’est pas documentée. Utiliser **Mot de passe oublié** avec Mailpit pour définir un mot de passe local choisi par le développeur. Aucun mot de passe administrateur commun n’est ajouté au code. Les comptes existants portant ces adresses ne sont pas remplacés par le script.
 
-1. **`.env`** — secrets and deploy overrides (`DB_PASSWORD`, `APP_ENV`, Docker)
-2. **`app/config/config.php`** — structured **literal** defaults (safe for `runway config:set`)
-3. **Bootstrap merge** — mapped env keys win when set (`App\Utils\Config::mergeEnv`)
+Le script ajoute des tickets de démonstration avec historique. Ne pas l’exécuter sur une base réelle ni le confondre avec une migration.
 
-| Task | Where |
-|------|--------|
-| Local defaults / non-secret flags | `config.php` or `php runway config:set …` |
-| Secrets / production | `.env` (gitignored) |
-| Read file config | `php runway config:get` |
+## Tests et vérifications
 
-Do **not** put `$_ENV[...]` expressions inside `config.php`. Runway rewrites that file as static PHP and would bake resolved values (including secrets) into the file.
+```bash
+vendor/bin/phpunit
+composer analyse
+composer check
+node --test tests/js/feedback.test.cjs
+python3 tests/http/helpdesk_smoke.py
+```
 
-Full env→config map: **`AGENTS.md`**.
+`composer check` regroupe PHPUnit et PHPStan niveau 8. Le script HTTP crée ses propres bases SQLite, comptes, sessions et serveur sur un port libre, puis nettoie ses ressources. Il teste aussi une copie de `database/before-ticket-trash-20261205.sqlite` si cette sauvegarde locale est disponible. Il ne migre jamais la base réelle.
 
-### Useful commands
+Pour garder le serveur isolé ouvert pendant une vérification manuelle :
 
-| Command | Purpose |
-|---------|---------|
-| `composer start` | PHP built-in server on port 8000 |
-| `composer test` | PHPUnit |
-| `composer analyse` | PHPStan level 8 |
-| `composer check` | PHPUnit + PHPStan |
-| `php runway migrate` | Apply migrations for active driver (`.sql` / `.mysql.sql`) |
-| `php runway --help` | List CLI commands |
-| `php runway config:get` / `config:set` | File config helpers |
+```bash
+python3 tests/http/helpdesk_smoke.py --serve
+```
 
-Only rely on commands that actually appear in `php runway --help` for your install.
+Pour inclure les parcours d’inscription, vérification et réinitialisation par e-mail, lancer une instance Mailpit de test puis :
 
-### Corbeille et suppression des tickets (SQLite)
+```bash
+python3 tests/http/helpdesk_smoke.py --mailpit-url http://127.0.0.1:8025
+```
 
-Après une mise à jour, exécuter `php runway migrate` avant de recharger l’application.
-Les administrateurs peuvent ouvrir un ticket puis choisir **Mettre à la corbeille**.
-Une page de confirmation précède chaque action ; annuler ne modifie aucune donnée.
+Le script supprime uniquement ses messages, repérés par une adresse de test unique.
 
-- **Corbeille** (`/corbeille`) : les tickets supprimés sont masqués des listes et ne peuvent plus changer de statut.
-- **Restaurer** : restitue le ticket avec son propriétaire, son statut et son historique. Aucune expiration automatique.
-- **Supprimer définitivement** : disponible uniquement depuis la corbeille, avec saisie du numéro du ticket. Efface le ticket et son historique ; cette opération n’est pas restaurable depuis l’application.
-- **Journal des suppressions** (`/journal-suppressions`) : conserve l’action, la date UTC, l’identifiant et le nom de l’administrateur ainsi que l’identifiant et le titre du ticket, même après suppression définitive.
+Le script affiche l’adresse du serveur. Ses identifiants temporaires sont enregistrés dans `helpdesk-http-session.json` dans le répertoire temporaire Python du système. Arrêter ce script avec `Ctrl+C` après les essais pour supprimer ses données et arrêter son serveur.
 
-Les employés ne peuvent pas accéder à ces actions ou au journal. Les formulaires sont protégés par CSRF et une confirmation à usage unique valable 15 minutes. Une confirmation devenue obsolète est refusée. Les écritures et le journal sont atomiques : une dépendance inconnue qui bloque la suppression annule toute l’opération. Les comptes et les référentiels ne sont pas supprimés avec un ticket.
+Dans Chrome, vérifier les pages publiques et privées : absence de refus CSP pour `feedback.js`, chargement lors d’une soumission, refus du double clic, fermeture manuelle d’une confirmation, puis retour arrière. Refaire création et modification avec JavaScript désactivé : validation serveur et redirection doivent fonctionner. Ne pas tester ces opérations avec de vraies données.
 
----
+## Collaboration et mises à jour
 
-## Stack (this skeleton’s defaults)
+Avant une mise à jour, conserver les changements locaux et sauvegarder la base choisie. Sur une branche propre :
 
-| Concern | Choice | Why this default |
-|---------|--------|------------------|
-| Framework | [flightphp/core](https://docs.flightphp.com) (`Engine`, `SimplePdo`) | Long-term Flight APIs |
-| DI | [Dice](https://docs.flightphp.com/en/v3/learn/dependency-injection-container) + Engine substitutions | Testable controllers; official DI pattern |
-| Views | [Twig](https://twig.symfony.com/) | Wide ecosystem; `$app->render()` is mapped to Twig |
-| Models | [ActiveRecord](https://docs.flightphp.com/awesome-plugins/active-record) | One model story |
-| DB connection | [`SimplePdo`](https://docs.flightphp.com/en/v3/learn/simple-pdo) | Preferred over deprecated PdoWrapper |
-| Sessions | [flightphp/session](https://docs.flightphp.com/awesome-plugins/session) | Injectable; avoid raw `$_SESSION` |
-| CLI | [Runway](https://docs.flightphp.com/awesome-plugins/runway) | Migrations + scaffolding host |
-| Debugger | Tracy (+ tracy-extensions in dev) | Error UX in development |
+```bash
+git pull --ff-only
+composer install
+```
 
-These are **deliberate product defaults for the official starter**, not the only way to use Flight. A micro app can still be a single file and `Flight::route()` — that path is documented in core docs / zip installs, not duplicated here.
+Ne pas recopier `config_sample.php` sur une configuration existante. Comparer les nouvelles clés, renseigner `.env`, tester les migrations sur une copie, puis migrer la base sélectionnée et lancer les contrôles ci-dessus. Ne pas suivre les bases, sauvegardes, `.env`, caches, sessions ou logs dans Git.
 
----
+## Limites connues
 
-## Flight docs ↔ this skeleton
+- SMTP est configuré pour Mailpit local ; un déploiement public demande sa propre configuration et HTTPS.
+- Le renvoi des e-mails n’a pas de limitation spécifique ; la réinitialisation ne révoque pas toutes les sessions déjà ouvertes.
+- La recherche couvre les variantes courantes du français, sans garantir toutes les variantes Unicode.
+- La liste des utilisateurs et l’historique d’un ticket ne sont pas paginés ; les listes principales de tickets, corbeille, journal et notifications le sont.
+- Le fonctionnement natif des formulaires est couvert en HTTP. Le contrôle visuel Chrome avec et sans JavaScript reste nécessaire si les permissions de pilotage du navigateur sont indisponibles.
+- Le projet vise SQLite et une installation universitaire locale à la racine du serveur. Il ne fournit ni API métier publique ni service de notification externe.
 
-Docs teach the **framework**. The skeleton fixes an **application shape** so copy-paste from tutorials does not fight the tree. When they differ, **prefer this repository’s layout for code you add under `app/`**, and use docs for method names, options, and plugins.
-
-| Topic | Docs often show | This skeleton expects |
-|-------|-----------------|------------------------|
-| Entry / demo style | `Flight::route(...)`, sometimes one-file | `public/index.php` → bootstrap → `routes.php` + controllers |
-| App handle | `Flight::…` static facade | Inject `flight\Engine $app` in controllers/middleware; bootstrap may still call `Flight::app()` |
-| Controllers | Various namespaces / ad hoc classes | `App\Controller\…` → `app/Controller/` |
-| Routing file | Inline in index or mixed | All HTTP routes in `app/config/routes.php` |
-| Views | Built-in PHP views, Latte examples, etc. | **Twig only** under `app/views/`; `$app->render('name', $data)` |
-| Database helper | Older **PdoWrapper** examples still around | **`SimplePdo`** (PdoWrapper is deprecated as of core 3.18) |
-| Models | Raw SQL, or ActiveRecord in plugin docs | ActiveRecord under `App\Model\`; connection is SimplePdo |
-| Config | Arrays, env snippets, register() | Literal `config.php` + `.env` overlay; inject `App\Utils\Config` |
-| DI | Optional / several containers | Dice wired in `services.php` with **Engine substitutions** |
-| Testing | Construct controller with `new Engine()` + mocks | Same idea; see `tests/Unit/` and the [unit testing guide](https://docs.flightphp.com/en/v3/guides/unit-testing) |
-
-**Reading docs without fighting the skeleton**
-
-1. Learn the API from docs (`request()`, `json()`, `route` patterns, middleware `before`, ActiveRecord methods, SimplePdo helpers).
-2. Place new code in this tree (`Controller`, `Middleware`, `Model`, `views`, `routes.php`, `services.php`).
-3. Prefer constructor injection over new static `Flight::` calls inside app classes.
-4. If a doc example uses `Flight::db()` or `Flight::render()`, the equivalent here is usually injected `SimplePdo` / `$this->app->render()` (render is already mapped to Twig).
-
-**Where docs and skeleton already agree**
-
-Flight’s own [unit testing guide](https://docs.flightphp.com/en/v3/guides/unit-testing) steers away from `Flight::` globals toward `Engine` injection and DI — the same stance this skeleton takes for `app/` code. Short facade examples in learn pages remain valid for quick experiments; they are not the house style for this starter.
-
-**Docs site updates**
-
-Install / structure pages on docs.flightphp.com should stay in sync with this README (especially `App\` namespaces and Twig/SimplePdo defaults) whenever the skeleton ships a breaking layout change. Until then, **this README is the source of truth for create-project layout**.
-
----
-
-## AI-assisted development (optional)
-
-Nothing in the runtime requires an AI tool. There is **no create-project question** about which assistant you use.
-
-This repo standardizes on the open **`AGENTS.md`** convention only (no separate Copilot / Cursor / Gemini / Windsurf rule files):
-
-| File | Role |
-|------|------|
-| **[AGENTS.md](AGENTS.md)** | Root rules + **routing table** to scoped files |
-| **`app/**/AGENTS.md`**, **`migrations/AGENTS.md`**, **`tests/AGENTS.md`** | Light, area-specific tips (controllers, Twig, Runway, …) loaded when working in that tree |
-| **[SECURITY.md](SECURITY.md)** | Secrets, headers, XSS/SQL, reporting — keep security deliberate and separate |
-
-If you use an AI assistant:
-
-1. Point it at root **`AGENTS.md`** (and let it follow links to scoped files when editing those folders).
-2. Prefer [docs.flightphp.com](https://docs.flightphp.com) and MCP `https://mcp.flightphp.com/mcp`.
-3. Verify APIs under `vendor/flightphp/core` — do not invent Flight methods.
-4. **Project AGENTS / SECURITY win** over generic training data.
-5. After application-code changes: add/update unit tests and run **`composer check`** (PHPUnit + PHPStan level 8).
-
-Hand-written and AI-generated code should look the same: one controller style, one config path, one view layer.
-
----
-
-## First customization checklist
-
-1. Add a route in `app/config/routes.php`
-2. Add `app/Controller/YourController.php` (constructor injection)
-3. Add a Twig template under `app/views/` **or** return JSON from the controller
-4. For DB: SQL file in `migrations/` (`.sql` for SQLite, `.mysql.sql` for MySQL), `php runway migrate`, model in `app/Model/`, inject `SimplePdo`
-5. After code changes: add/update tests, then run `composer check` (PHPUnit + PHPStan level 8)
-
----
-
-## Tableau de bord HelpDesk
-
-Après connexion, l’accueil (`/`) affiche trois indicateurs, les répartitions par statut et priorité, une alerte pour les tickets de priorité haute ou critique non résolus et des raccourcis. Cette page utilise du HTML et des barres SVG, sans CSS ni JavaScript.
-
-La période porte sur la **date de création** (bornes incluses), avec 30 jours par défaut et 366 jours maximum. Les statuts affichés sont les statuts actuels. La source, le périmètre et l’heure de calcul sont affichés. Les liens conservent les dates et les filtres dans les listes ; les employés ne voient que leurs tickets et la corbeille est exclue. Une seule requête agrégée produit les chiffres, sans charger les descriptions ou les historiques. Les index nécessaires sont ajoutés par `php runway migrate`. Aucun cache de chiffres ne retarde les changements de statut ou les suppressions.
-
-## Profil et paramètres
-
-La page `/profil` regroupe le nom, le prénom, le rôle et l’e-mail (ces deux derniers en lecture seule), le changement de mot de passe et les préférences. Le mot de passe actuel est obligatoire pour définir le nouveau ; les liens de réinitialisation existants sont alors annulés. Le profil ne permet pas de modifier l’e-mail sans vérification ni de changer son rôle.
-
-La langue de la page profil (français/anglais) et l’affichage des notifications prioritaires du tableau de bord sont enregistrés en base et conservés après déconnexion. La langue des autres pages reste le français et cette option n’envoie pas de notifications par e-mail. La page utilise du HTML sans CSS. Appliquer la migration avec `php runway migrate`.
-
-## Retour utilisateur
-
-Les actions affichent des confirmations textuelles accessibles (`role="status"`) et les erreurs sont annoncées avec `role="alert"`. Les confirmations de connexion, déconnexion, changement de statut et corbeille traversent les redirections ; elles restent affichées sur la page, sans minuterie de fermeture, et peuvent être fermées manuellement. Elles restent actives même si les alertes prioritaires facultatives du tableau de bord sont désactivées. Les listes vides affichent un message et des liens de navigation.
-
-Le script local `public/js/feedback.js` conserve les formulaires HTML natifs et affiche un indicateur de chargement. Il bloque les doubles soumissions pendant l’attente. Après 15 secondes, il retire l’indicateur et demande de vérifier le résultat avant de recommencer : ce délai ne signifie pas que le serveur a annulé l’action et ne déclenche aucun nouvel envoi. Les formulaires restent utilisables sans JavaScript. Les messages ne reposent pas sur une couleur et aucun CSS n’est ajouté.
-
-Les exceptions pendant le traitement d’une requête affichent une page compréhensible avec une référence de support ; les détails techniques ne sont pas envoyés à l’utilisateur. La référence, la classe de l’erreur et sa localisation sont enregistrées côté serveur. Tests du comportement JavaScript : `node --test tests/js/feedback.test.cjs`.
-
-## License
-
-MIT — see [LICENSE](LICENSE).
+Les résultats réellement exécutés et le verdict de livraison figurent dans `rapport-final-corrections-helpdesk.txt`.

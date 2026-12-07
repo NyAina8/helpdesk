@@ -1,15 +1,17 @@
 <?php
+$translator ??= new \App\Utils\Translator();
+$translate ??= [$translator, 'text'];
 /**
  * @var bool $estAdmin
  * @var string $csrf_token
  */
 ?>
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="<?= htmlspecialchars($translator->language()) ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><?= htmlspecialchars($titre ?? 'HelpDesk') ?></title>
+    <title><?= htmlspecialchars(isset($ticket) ? ($titre ?? 'HelpDesk') : $translate($titre ?? 'HelpDesk')) ?></title>
 </head>
 <body>
 
@@ -19,39 +21,41 @@
     <?php if (!empty($user)): ?>
 
         <nav>
-            <a href="/">Tableau de bord</a> |
-            <a href="/profil">Profil et paramètres</a> |
+            <a href="/"><?= htmlspecialchars($translate('Tableau de bord')) ?></a> |
+            <a href="/profil"><?= htmlspecialchars($translate('Profil et paramètres')) ?></a> |
 
             <a href="<?= htmlspecialchars($urlRetour ?? '/tickets') ?>">
-                <?= $estAdmin ? 'Tous les tickets' : 'Mes tickets' ?>
+                <?= $estAdmin ? $translate('Tous les tickets') : $translate('Mes tickets') ?>
             </a>
 
+            | <a href="/tickets/nouveau"><?= htmlspecialchars($translate('Créer un ticket')) ?></a>
+            | <a href="/notifications"><?= htmlspecialchars($translate('Notifications')) ?> (<?= (int) ($unread_notifications ?? 0) ?>)</a>
             <?php if ($estAdmin): ?>
-                | <a href="/utilisateurs">Utilisateurs</a>
-                | <a href="/corbeille">Corbeille</a>
-                | <a href="/journal-suppressions">Journal des suppressions</a>
+                | <a href="/utilisateurs"><?= htmlspecialchars($translate('Utilisateurs')) ?></a>
+                | <a href="/corbeille"><?= htmlspecialchars($translate('Corbeille')) ?></a>
+                | <a href="/journal-suppressions"><?= htmlspecialchars($translate('Journal des suppressions')) ?></a>
             <?php endif; ?>
         </nav>
 
         <p>
-            Connecté en tant que :
+            <?= htmlspecialchars($translate('Connecté en tant que :')) ?>
             <?= htmlspecialchars($user['prenom']) ?>
             <?= htmlspecialchars($user['nom']) ?>
-            (<?= $estAdmin ? 'Administrateur' : 'Employé' ?>)
+            (<?= $estAdmin ? $translate('Administrateur') : $translate('Employé') ?>)
         </p>
 
         <form action="/logout" method="POST">
             <input type="hidden" name="csrf_token"
                    value="<?= htmlspecialchars($csrf_token) ?>">
 
-            <button type="submit">Se déconnecter</button>
+            <button type="submit"><?= htmlspecialchars($translate('Se déconnecter')) ?></button>
         </form>
 
     <?php else: ?>
 
         <nav>
-            <a href="/login">Connexion</a> |
-            <a href="/register">Inscription</a>
+            <a href="/login"><?= htmlspecialchars($translate('Connexion')) ?></a> |
+            <a href="/register"><?= htmlspecialchars($translate('Inscription')) ?></a>
         </nav>
 
     <?php endif; ?>
@@ -59,15 +63,15 @@
     <hr>
 
     <?php if (!empty($filAriane)): ?>
-        <nav aria-label="Fil d'Ariane">
+        <nav aria-label="<?= htmlspecialchars($translate('Fil d\'Ariane')) ?>">
             <?php foreach ($filAriane as $element): ?>
 
                 <?php if (!empty($element['url'])): ?>
                     <a href="<?= htmlspecialchars($element['url']) ?>">
-                        <?= htmlspecialchars($element['nom']) ?>
+                        <?= htmlspecialchars(($element['nom'] ?? '') === ($titre ?? null) && isset($ticket) ? $element['nom'] : $translate($element['nom'])) ?>
                     </a> &gt;
                 <?php else: ?>
-                    <?= htmlspecialchars($element['nom']) ?>
+                    <?= htmlspecialchars(($element['nom'] ?? '') === ($titre ?? null) && isset($ticket) ? $element['nom'] : $translate($element['nom'])) ?>
                 <?php endif; ?>
 
             <?php endforeach; ?>

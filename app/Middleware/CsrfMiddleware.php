@@ -17,8 +17,8 @@ class CsrfMiddleware
     /** @param array<string,mixed> $params */
     public function before(array $params): void
     {
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $token = $_POST['csrf_token'] ?? '';
+        if ($this->app->request()->method === 'POST') {
+            $token = $this->app->request()->data['csrf_token'] ?? '';
 
             if (!is_string($token) ||
                 !$this->csrf->verifier($token)) {

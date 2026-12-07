@@ -1,0 +1,27 @@
+{% extends 'layout.twig' %}
+{% block language %}{{ translator.language }}{% endblock %}
+{% block styles %}{% endblock %}
+{% block title %}{{ t('Notifications') }} — HelpDesk{% endblock %}
+{% block header %}{% include 'partials/navigation.twig' %}{% endblock %}
+{% block body %}
+<h1>{{ t('Notifications') }}</h1>
+{% if notifications_list is empty %}<p role="status">{{ t('Aucune notification.') }}</p>{% endif %}
+<ul>
+{% for notification in notifications_list %}
+<li>
+    <p>{{ t('Statut du ticket') }} #{{ notification.id_ticket|default('—') }} : {{ t(notification.ancien_statut) }} {{ t('vers') }} {{ t(notification.nouveau_statut) }} — {{ notification.date_creation }} (UTC)</p>
+    {% if notification.accessible_ticket %}<a href="{{ base_url }}tickets/{{ notification.accessible_ticket }}">{{ t('Voir le ticket') }}</a>{% else %}<p>{{ t('Ticket indisponible.') }}</p>{% endif %}
+    {% if not notification.date_lecture %}
+    <form action="{{ base_url }}notifications/{{ notification.id_notification }}/lire?page={{ page }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit">{{ t('Marquer comme lue') }}</button>
+    </form>
+    {% endif %}
+</li>
+{% endfor %}
+</ul>
+<nav aria-label="Pagination">
+{% if page > 1 %}<a href="{{ base_url }}notifications?page={{ page - 1 }}">{{ t('Page précédente') }}</a>{% endif %}
+{% if has_next %}<a href="{{ base_url }}notifications?page={{ page + 1 }}">{{ t('Page suivante') }}</a>{% endif %}
+</nav>
+{% endblock %}

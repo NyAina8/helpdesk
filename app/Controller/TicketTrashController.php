@@ -97,7 +97,7 @@ class TicketTrashController
             'token' => $confirmation, 'reference' => $ticket['reference'], 'expires' => time() + 900,
         ]);
         $this->render('tickets/confirm_deletion.twig', [
-            'ticket' => $ticket, 'action' => $action, 'confirmation' => $confirmation,
+            'ticket' => $ticket, 'action' => $action, 'confirmation' => $confirmation, 'return_query' => $this->returnQuery(),
         ]);
     }
 
@@ -147,6 +147,18 @@ class TicketTrashController
         ];
         $this->feedback->success($messages[$action]);
         $target = $action === 'restauration' ? 'tickets/' . $ticketId : 'corbeille';
-        $this->app->redirect($this->config->baseUrl() . $target, 303);
+        $suffix = $action === 'purge' ? $this->returnQuery() : '';
+        $this->app->redirect($this->config->baseUrl() . $target . $suffix, 303);
+    }
+    private function returnQuery(): string
+    {
+        $context = [];
+        foreach (['recherche', 'categorie', 'statut', 'priorite', 'tri', 'ordre', 'page', 'debut', 'fin', 'attention'] as $key) {
+            $value = $this->app->request()->query[$key];
+            if (is_string($value)) {
+                $context[$key] = $value;
+            }
+        }
+        return $context === [] ? '' : '?' . http_build_query($context);
     }
 }

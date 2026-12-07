@@ -94,13 +94,31 @@ if (PHP_SAPI === 'cli') {
 }
 $session = new Session($sessionOptions);
 
+$translator = new \App\Utils\Translator($db instanceof SimplePdo ? new \App\Utils\Profile($db) : null, $session);
+$language = $app->request()->query['lang'];
+if (in_array($language, ['fr', 'en'], true)) {
+    $session->set('guest_language', $language);
+}
+$translator->setLanguage((string) $session->get('guest_language'));
+$twig->addExtension($translator);
+$twig->addGlobal('translator', $translator);
+$app->view()->set('translate', [$translator, 'text']);
+$app->view()->set('translator', $translator);
+
 $feedback = new \App\Utils\Feedback($session);
 $twig->addGlobal('feedback', $feedback);
+$notifications = $db instanceof SimplePdo ? new \App\Utils\Notifications($db) : null;
+$user = $session->get('utilisateur');
+$unread = $notifications !== null && is_array($user) ? $notifications->unread((int) $user['id']) : 0;
+$twig->addGlobal('unread_notifications', $unread);
+$twig->addGlobal('current_admin', $db instanceof SimplePdo && is_array($user) ? (new \App\Model\Role($db))->estAdmin((int) $user['id']) : false);
+$app->view()->set('unread_notifications', $unread);
 
 $app->before('render', function () use ($app, $twig) {
     $app->response()->header('Cache-Control', 'no-store');
     $app->view()->set('feedback_html', $twig->render('partials/feedback.twig'));
 });
+$app->view()->set('csp_nonce', $nonce);
 $app->view()->set('feedback_script_url', $config->baseUrl() . 'js/feedback.js');
 $errorPages = new \App\Controller\FeedbackController($app, $twig);
 $app->map('error', function (\Throwable $error) use ($errorPages, $app): void {
@@ -131,6 +149,7 @@ $substitutions = [
     Environment::class => $twig,
     Session::class => $session,
     \App\Utils\Feedback::class => $feedback,
+    \App\Utils\Translator::class => $translator,
 ];
 
 if ($db instanceof SimplePdo) {

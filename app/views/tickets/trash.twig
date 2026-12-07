@@ -1,25 +1,25 @@
 {% extends 'tickets/trash_layout.twig' %}
-{% block title %}Corbeille{% endblock %}
+{% block title %}{{ t('Corbeille') }}{% endblock %}
 {% block body %}
-    <h1>Corbeille des tickets</h1>
-    <p>Les tickets de cette liste sont masqués dans l’application. Vous pouvez les restaurer avec leur historique, sans limite de durée.</p>
+    <h1>{{ t('Corbeille des tickets') }}</h1>
+    <p>{{ t('Les tickets de cette liste sont masqués dans l’application. Vous pouvez les restaurer avec leur historique, sans limite de durée.') }}</p>
     <div class="panel">
     {% if tickets is empty %}
-        <p role="status">Aucun ticket dans cette page de la corbeille.</p>
-        <a href="{{ base_url }}tickets">Retour aux tickets</a>
+        <p role="status">{{ t('Aucun ticket dans cette page de la corbeille.') }}</p>
+        <a href="{{ base_url }}tickets">{{ t('Retour aux tickets') }}</a>
     {% else %}
         <div class="table-scroll">
         <table>
-            <caption>Tickets supprimés · page {{ page }}</caption>
-            <thead><tr><th>Ticket</th><th>Mis à la corbeille (UTC)</th><th>Par</th><th>Actions</th></tr></thead>
+            <caption>{{ t('Tickets supprimés · page') }} {{ page }}</caption>
+            <thead><tr><th>{{ t('Ticket') }}</th><th>{{ t('Mis à la corbeille (UTC)') }}</th><th>{{ t('Par') }}</th><th>{{ t('Actions') }}</th></tr></thead>
             <tbody>{% for ticket in tickets %}
                 <tr>
                     <td>#{{ ticket.id_ticket }} · {{ ticket.titre }}</td>
                     <td>{{ ticket.date_suppression }}</td>
                     <td>{{ ticket.prenom }} {{ ticket.nom }}</td>
                     <td>
-                        <a href="{{ base_url }}tickets/{{ ticket.id_ticket }}/restauration">Restaurer</a>
-                        <a href="{{ base_url }}tickets/{{ ticket.id_ticket }}/purge">Supprimer définitivement</a>
+                        <a href="{{ base_url }}tickets/{{ ticket.id_ticket }}/restauration?page={{ page }}">{{ t('Restaurer') }}</a>
+                        <a href="{{ base_url }}tickets/{{ ticket.id_ticket }}/purge?page={{ page }}">{{ t('Supprimer définitivement') }}</a>
                     </td>
                 </tr>
             {% endfor %}</tbody>
@@ -28,7 +28,7 @@
     {% endif %}
     </div>
     <nav aria-label="Pagination">
-        {% if page > 1 %}<a href="{{ base_url }}corbeille?page={{ page - 1 }}">Page précédente</a>{% endif %}
-        {% if has_next %}<a href="{{ base_url }}corbeille?page={{ page + 1 }}">Page suivante</a>{% endif %}
+        {% if page > 1 %}<a href="{{ base_url }}corbeille?page={{ page - 1 }}">{{ t('Page précédente') }}</a>{% endif %}
+        {% if has_next %}<a href="{{ base_url }}corbeille?page={{ page + 1 }}">{{ t('Page suivante') }}</a>{% endif %}
     </nav>
 {% endblock %}

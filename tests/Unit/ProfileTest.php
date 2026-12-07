@@ -76,6 +76,9 @@ class ProfileTest extends TestCase
             return $session;
         });
         $twig = new Environment(new FilesystemLoader(dirname(__DIR__, 2) . '/app/views'), ['strict_variables' => true]);
+        $translator = new \App\Utils\Translator($this->profiles, $session);
+        $twig->addExtension($translator);
+        $twig->addGlobal('translator', $translator);
         $twig->addGlobal('base_url', '/helpdesk/');
         $csrf = $this->createMock(Csrf::class);
         $csrf->method('token')->willReturn('valid');
@@ -167,6 +170,11 @@ class ProfileTest extends TestCase
         self::assertSame(422, $this->app->response()->status());
         self::assertSame('Employee', $this->profiles->get(2)['nom']);
         self::assertSame('fr', $this->profiles->get(2)['langue']);
+        $html = $this->app->response()->getBody();
+        self::assertStringContainsString('value="Changed"', $html);
+        self::assertStringContainsString('value="Valid"', $html);
+        self::assertStringContainsString('id="error-langue"', $html);
+        self::assertStringContainsString('Annuler', $html);
     }
 
     public function testPasswordConfirmationMustMatch(): void

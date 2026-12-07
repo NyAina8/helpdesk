@@ -1,0 +1,293 @@
+import argparse
+import http.cookiejar
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import socket
+import sqlite3
+import subprocess
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+class Client:
+    def __init__(self, base):
+        self.base = base
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()), NoRedirect())
+        self.status = 0
+        self.headers = {}
+        self.body = ''
+
+    def request(self, path, data=None, method=None):
+        request = urllib.request.Request(self.base + path, data=None if data is None else urllib.parse.urlencode(data).encode(), method=method)
+        try:
+            response = self.opener.open(request, timeout=10)
+        except urllib.error.HTTPError as error:
+            response = error
+        self.status = response.code
+        self.headers = response.headers
+        self.body = response.read().decode()
+        return self
+
+    def field(self, name):
+        match = re.search(r'name="' + re.escape(name) + r'"\s+value="([^"]*)"', self.body)
+        assert match, 'Missing form field: ' + name
+        return match[1]
+
+    def login(self, email, password):
+        self.request('/login')
+        token = self.field('csrf_token')
+        self.request('/login', {'csrf_token': token, 'email': email, 'mot_de_passe': password})
+        assert self.status == 303, ('login', self.status, self.body)
+        return self
+
+
+def mailpit_auth(base, mailpit_url, check):
+    recipient = 'smoke-' + secrets.token_hex(8) + '@example.test'
+    password = secrets.token_urlsafe(18)
+    client = Client(base)
+    captured = set()
+    def messages():
+        with urllib.request.urlopen(mailpit_url.rstrip('/') + '/api/v1/messages', timeout=5) as response:
+            return [message for message in json.load(response)['messages'] if any(item['Address'] == recipient for item in message.get('To', []))]
+    def link(path):
+        for attempt in range(50):
+            for message in messages():
+                captured.add(message['ID'])
+                with urllib.request.urlopen(mailpit_url.rstrip('/') + '/api/v1/message/' + message['ID'], timeout=5) as response:
+                    text = json.load(response)['Text']
+                found = re.search(r'https?://[^\s]+' + path + r'\?token=[a-f0-9]+', text)
+                if found:
+                    return urllib.parse.urlsplit(found[0])
+            time.sleep(0.1)
+        raise AssertionError('Expected Mailpit message: ' + path)
+    try:
+        client.request('/register')
+        check(client.request('/register', {'csrf_token': client.field('csrf_token'), 'nom': 'Email', 'prenom': 'Test', 'email': recipient, 'mot_de_passe': password, 'confirmation': password}).status == 200, 'Registration submits through HTTP')
+        verification = link('/verify-email')
+        check(verification.netloc == urllib.parse.urlsplit(base).netloc, 'Mailpit verification link uses configured origin')
+        client.request('/login')
+        client.request('/login', {'csrf_token': client.field('csrf_token'), 'email': recipient, 'mot_de_passe': password})
+        check(client.status == 200 and 'Veuillez vérifier' in client.body, 'Unverified account cannot sign in')
+        client.request(verification.path + '?' + verification.query)
+        verify_data = {'csrf_token': client.field('csrf_token'), 'token': urllib.parse.parse_qs(verification.query)['token'][0]}
+        check(client.request('/verify-email', verify_data).status == 200 and 'Adresse e-mail vérifiée.' in client.body, 'Mailpit link verifies account by POST')
+        check('Lien invalide ou expiré.' in client.request('/verify-email', verify_data).body, 'Email verification token is single-use')
+        client.login(recipient, password)
+        client.request('/profil')
+        client.request('/logout', {'csrf_token': client.field('csrf_token')})
+        client.request('/forgot-password')
+        client.request('/forgot-password', {'csrf_token': client.field('csrf_token'), 'email': recipient})
+        reset = link('/reset-password')
+        client.request(reset.path + '?' + reset.query)
+        new_password = secrets.token_urlsafe(18)
+        reset_data = {'csrf_token': client.field('csrf_token'), 'token': urllib.parse.parse_qs(reset.query)['token'][0], 'mot_de_passe': new_password, 'confirmation': 'different'}
+        check('Mot de passe invalide' in client.request('/reset-password', reset_data).body, 'Reset rejects mismatching confirmation')
+        reset_data['confirmation'] = new_password
+        check(client.request('/reset-password', reset_data).status == 303, 'Mailpit reset completes by POST')
+        check('Lien invalide ou expiré.' in client.request(reset.path + '?' + reset.query).body, 'Reset token is single-use')
+        client.login(recipient, new_password)
+        check(client.request('/profil').status == 200, 'New password authenticates verified account')
+    finally:
+        captured.update(message['ID'] for message in messages())
+        if captured:
+            request = urllib.request.Request(mailpit_url.rstrip('/') + '/api/v1/messages', data=json.dumps({'IDs': sorted(captured)}).encode(), headers={'Content-Type': 'application/json'}, method='DELETE')
+            with urllib.request.urlopen(request, timeout=5) as response:
+                response.read()
+            check(not messages(), 'Only test Mailpit messages removed')
+
+
+def run(serve=False, mailpit_url=None):
+    checks = []
+    def check(condition, label):
+        assert condition, label
+        checks.append(label)
+    with tempfile.TemporaryDirectory(prefix='helpdesk-http-') as directory:
+        work = Path(directory)
+        env = os.environ.copy()
+        env.update(DB_DRIVER='sqlite', DB_SQLITE_PATH=str(work / 'helpdesk.sqlite'), APP_DEBUG='false', SESSION_SAVE_PATH=str(work / 'sessions'), SESSION_PREFIX='mission_')
+        db = sqlite3.connect(work / 'helpdesk.sqlite')
+        db.executescript((ROOT / 'database/schema.sql').read_text())
+        db.executescript((ROOT / 'database/seed.sql').read_text())
+        password = secrets.token_urlsafe(18)
+        hashed = subprocess.check_output(['php', '-r', 'echo password_hash($argv[1], PASSWORD_DEFAULT);', password], cwd=ROOT, text=True)
+        for identifier, role in [(1, 1), (2, 2), (3, 2)]:
+            db.execute('INSERT INTO utilisateur (id_utilisateur, nom, prenom, email, mot_de_passe, email_verifie, id_role) VALUES (?, ?, ?, ?, ?, 1, ?)', (identifier, 'Smoke', 'Test', f'user{identifier}@example.test', hashed, role))
+        db.execute("INSERT INTO ticket (titre, description, id_utilisateur, id_categorie, id_statut, id_priorite) VALUES ('Ancien ticket', 'Description historique.', 2, 1, 1, 2)")
+        db.execute("INSERT INTO historique_ticket (action, description, id_ticket) VALUES ('Création', 'Ancien événement', 1)")
+        db.commit()
+        before = {table: db.execute('SELECT * FROM ' + table).fetchall() for table in ['utilisateur', 'ticket', 'historique_ticket']}
+        migrations = subprocess.run(['php', 'runway', 'migrate'], cwd=ROOT, env=env, capture_output=True, text=True, check=True)
+        check('failed' not in migrations.stdout.lower(), 'Legacy schema migrated through Runway')
+        check(all(db.execute('SELECT * FROM ' + table).fetchall() == rows for table, rows in before.items()), 'Legacy users, tickets and history unchanged')
+        second = subprocess.run(['php', 'runway', 'migrate'], cwd=ROOT, env=env, capture_output=True, text=True, check=True)
+        check('No pending migrations' in second.stdout, 'Second migration run is idempotent')
+        fresh_env = dict(env, DB_SQLITE_PATH=str(work / 'fresh.sqlite'))
+        subprocess.run(['php', 'runway', 'migrate'], cwd=ROOT, env=fresh_env, capture_output=True, text=True, check=True)
+        with sqlite3.connect(work / 'fresh.sqlite') as fresh:
+            check(fresh.execute('SELECT COUNT(*) FROM utilisateur').fetchone()[0] == 0 and fresh.execute('SELECT COUNT(*) FROM categorie').fetchone()[0] == 5, 'Fresh install has reference data and no accounts')
+            check(not fresh.execute('PRAGMA foreign_key_check').fetchall(), 'Fresh install foreign keys valid')
+        old_path = ROOT / 'database/before-ticket-trash-20261205.sqlite'
+        if old_path.exists():
+            with sqlite3.connect('file:' + str(old_path) + '?mode=ro', uri=True) as source, sqlite3.connect(work / 'legacy-copy.sqlite') as target:
+                source.backup(target)
+                old_rows = {t: target.execute('SELECT * FROM ' + t).fetchall() for t in ['utilisateur', 'ticket', 'historique_ticket']}
+            subprocess.run(['php', 'runway', 'migrate'], cwd=ROOT, env=dict(env, DB_SQLITE_PATH=str(work / 'legacy-copy.sqlite')), capture_output=True, text=True, check=True)
+            with sqlite3.connect(work / 'legacy-copy.sqlite') as target:
+                check(all(target.execute('SELECT * FROM ' + t).fetchall() == rows for t, rows in old_rows.items()), 'Available developer backup migrated on isolated copy without data changes')
+        listener = socket.socket()
+        listener.bind(('127.0.0.1', 0))
+        port = listener.getsockname()[1]
+        listener.close()
+        base = f'http://127.0.0.1:{port}'
+        env['APP_URL'] = base
+        with (work / 'server.log').open('w') as log:
+            server = subprocess.Popen(['php', '-S', f'127.0.0.1:{port}', '-t', 'public', 'public/router.php'], cwd=ROOT, env=env, stdout=log, stderr=log)
+            try:
+                guest = Client(base)
+                for attempt in range(50):
+                    try:
+                        guest.request('/login')
+                        break
+                    except urllib.error.URLError:
+                        time.sleep(0.1)
+                check(guest.status == 200, 'Server started on isolated database')
+                for path in ['/', '/tickets', '/profil', '/notifications', '/corbeille', '/utilisateurs']:
+                    check(guest.request(path).status == 303, 'Guest protected: ' + path)
+                for path in ['/login', '/register', '/forgot-password', '/verify-email', '/inexistant']:
+                    guest.request(path)
+                    nonce = re.search(r"'nonce-([^']+)'", guest.headers['Content-Security-Policy']).group(1)
+                    check(f'<script nonce="{nonce}"' in guest.body, 'CSP nonce on public page: ' + path)
+                check(guest.request('/login', {}, method='PUT').status == 405 and 'GET' in guest.headers['Allow'], '405 with Allow header')
+                check(guest.request('/login', {}).status == 403, 'Missing CSRF rejected')
+                check('Sign in' in guest.request('/login?lang=en').body and '<html lang="en">' in guest.body, 'Guest English UI')
+                guest.request('/login?lang=fr')
+                employee = Client(base).login('user2@example.test', password)
+                admin = Client(base).login('user1@example.test', password)
+                other = Client(base).login('user3@example.test', password)
+                for path in ['/corbeille', '/journal-suppressions', '/utilisateurs']:
+                    check(employee.request(path).status == 403, 'Employee denied: ' + path)
+                check(other.request('/tickets/1').status == 403, 'Other employee cannot view ticket')
+                employee.request('/tickets/nouveau?recherche=ancien&page=2')
+                data = {key: employee.field(key) for key in ['csrf_token', 'submission_token', 'version']}
+                data.update(titre='ab', description='Description du problème.', id_categorie='1', id_priorite='2')
+                check(employee.request('/tickets/nouveau?recherche=ancien&page=2', data).status == 422 and 'value="ab"' in employee.body, 'Invalid ticket preserves input')
+                data.update(titre='Tableau de bord <script>alert(1)</script>', id_utilisateur='1', id_statut='3', date_creation='1990-01-01')
+                check(employee.request('/tickets/nouveau?recherche=ancien&page=2', data).status == 303, 'Create ticket uses PRG')
+                location = employee.headers['Location']
+                identifier = int(re.search(r'/tickets/(\d+)', location).group(1))
+                check('recherche=ancien' in location and 'page=2' in location, 'List context retained after save')
+                row = db.execute('SELECT id_utilisateur, id_statut, date_creation FROM ticket WHERE id_ticket=?', (identifier,)).fetchone()
+                check(row[0:2] == (2, 1) and not row[2].startswith('1990'), 'Forged owner, status and date ignored')
+                check(employee.request('/tickets/nouveau', data).status == 303 and db.execute('SELECT COUNT(*) FROM ticket').fetchone()[0] == 2, 'Duplicate POST creates no extra ticket')
+                employee.request(location)
+                check('&lt;script&gt;' in employee.body and '<script>alert(1)</script>' not in employee.body, 'Ticket output escaped')
+                check(other.request(f'/tickets/{identifier}/modifier').status == 403, 'Other employee cannot edit ticket')
+                employee.request(f'/tickets/{identifier}/modifier')
+                edited = {key: employee.field(key) for key in ['csrf_token', 'submission_token', 'version']}
+                edited.update(titre='Ticket modifié', description='Une description corrigée.', id_categorie='2', id_priorite='3')
+                check(employee.request(f'/tickets/{identifier}/modifier', edited).status == 303, 'Employee edits own open ticket')
+                history_count = db.execute('SELECT COUNT(*) FROM historique_ticket WHERE id_ticket=?', (identifier,)).fetchone()[0]
+                check(employee.request(f'/tickets/{identifier}/modifier', edited).status == 303 and db.execute('SELECT COUNT(*) FROM historique_ticket WHERE id_ticket=?', (identifier,)).fetchone()[0] == history_count, 'No-op edit adds no history')
+                admin.request(f'/tickets/{identifier}')
+                check(admin.request(f'/tickets/{identifier}/statut', {'csrf_token': admin.field('csrf_token'), 'id_statut': '2'}).status == 303, 'Admin changes status')
+                check(employee.request(f'/tickets/{identifier}/modifier').status == 403, 'Employee cannot edit non-open ticket')
+                check('Notifications' in employee.request('/notifications').body and 'Marquer comme lue' in employee.body, 'Owner receives internal status notification')
+                notification = db.execute('SELECT id_notification FROM notification WHERE id_utilisateur=2').fetchone()[0]
+                other.request('/notifications')
+                check(other.request(f'/notifications/{notification}/lire', {'csrf_token': other.field('csrf_token')}).status == 404, 'Other account cannot mark notification read')
+                employee.request('/notifications')
+                check(employee.request(f'/notifications/{notification}/lire', {'csrf_token': employee.field('csrf_token')}).status == 303, 'Owner marks notification read')
+                employee.request('/profil')
+                csrf = employee.field('csrf_token')
+                check(employee.request('/profil', {'csrf_token': csrf, 'action': 'profile', 'nom': 'NomConservé', 'prenom': 'Saisi', 'langue': 'xx'}).status == 422 and 'value="NomConservé"' in employee.body and 'error-langue' in employee.body, 'Profile validation keeps safe input and field errors')
+                check(employee.request('/profil', {'csrf_token': csrf, 'action': 'profile', 'nom': 'Smoke', 'prenom': 'Test', 'langue': 'en', 'email': 'forged@example.test', 'id_role': '1'}).status == 303, 'Profile saves English preference')
+                check(db.execute('SELECT email, id_role FROM utilisateur WHERE id_utilisateur=2').fetchone() == ('user2@example.test', 2), 'Profile cannot change email or role')
+                for path in ['/', '/tickets', '/tickets/1', '/tickets/nouveau', '/profil', '/notifications', '/inexistant']:
+                    employee.request(path)
+                    check('<html lang="en">' in employee.body, 'English UI: ' + path)
+                    nonce = re.search(r"'nonce-([^']+)'", employee.headers['Content-Security-Policy']).group(1)
+                    check(f'<script nonce="{nonce}"' in employee.body, 'Private CSP nonce: ' + path)
+                check('<html lang="fr">' in other.request('/profil').body, 'Language isolated by account')
+                employee.request('/profil')
+                employee.request('/logout', {'csrf_token': employee.field('csrf_token')})
+                employee.login('user2@example.test', password)
+                check('<html lang="en">' in employee.request('/').body, 'Language persists across login')
+                admin.request(f'/tickets/{identifier}')
+                admin.request(f'/tickets/{identifier}/statut', {'csrf_token': admin.field('csrf_token'), 'id_statut': '3'})
+                check(db.execute('SELECT COUNT(*) FROM notification').fetchone()[0] == 1, 'Disabled optional notifications not generated')
+                admin.request(f'/tickets/{identifier}/suppression')
+                confirmation = {key: admin.field(key) for key in ['csrf_token', 'confirmation']}
+                check(admin.request(f'/tickets/{identifier}/suppression', confirmation).status == 303, 'Admin moves ticket to trash')
+                check(admin.request(f'/tickets/{identifier}/modifier').status == 404, 'Trash cannot be edited by admin')
+                check(employee.request(f'/tickets/{identifier}').status == 404, 'Trash hidden from owner')
+                admin.request(f'/tickets/{identifier}/restauration')
+                confirmation = {key: admin.field(key) for key in ['csrf_token', 'confirmation']}
+                check(admin.request(f'/tickets/{identifier}/restauration', confirmation).status == 303, 'Admin restores ticket with history')
+                check(db.execute('SELECT COUNT(*) FROM historique_ticket WHERE id_ticket=?', (identifier,)).fetchone()[0] == history_count + 2, 'Restoration preserves history')
+                admin.request(f'/tickets/{identifier}/suppression')
+                confirmation = {key: admin.field(key) for key in ['csrf_token', 'confirmation']}
+                admin.request(f'/tickets/{identifier}/suppression', confirmation)
+                admin.request(f'/tickets/{identifier}/purge')
+                confirmation = {key: admin.field(key) for key in ['csrf_token', 'confirmation']}
+                confirmation['ticket_number'] = str(identifier)
+                check(admin.request(f'/tickets/{identifier}/purge', confirmation).status == 303, 'Purge retains deletion journal')
+                check(db.execute('SELECT COUNT(*) FROM journal_suppression WHERE id_ticket=?', (identifier,)).fetchone()[0] == 4, 'Deletion journal survives purge')
+                check(not db.execute('PRAGMA foreign_key_check').fetchall(), 'Foreign keys valid after complete workflow')
+                for path in ['/', '/tickets', '/profil', '/notifications', '/corbeille', '/journal-suppressions', '/utilisateurs']:
+                    check(admin.request(path).status == 200, 'Admin navigation: ' + path)
+                create_code = "require $argv[1] . '/vendor/autoload.php'; $db = App\\Utils\\DatabaseFactory::create(new App\\Utils\\Config(['database' => ['driver' => 'sqlite', 'file_path' => $argv[2]]])); echo (new App\\Utils\\TicketEditor($db))->save(2, null, 'Concurrent ticket', 'Concurrent description.', 1, 2, $argv[3], '');"
+                token = secrets.token_hex(32)
+                command = ['php', '-r', create_code, str(ROOT), str(work / 'helpdesk.sqlite'), token]
+                count_before = db.execute('SELECT COUNT(*) FROM ticket').fetchone()[0]
+                writers = [subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for _ in range(2)]
+                results = [writer.communicate(timeout=10) for writer in writers]
+                check(all(writer.returncode == 0 for writer in writers) and results[0][0] == results[1][0], 'Simultaneous duplicate writers return the same ticket')
+                check(db.execute('SELECT COUNT(*) FROM ticket').fetchone()[0] == count_before + 1, 'Concurrent creation records exactly one ticket')
+                locked_command = command[:-1] + [secrets.token_hex(32)]
+                db.execute('BEGIN IMMEDIATE')
+                try:
+                    blocked = subprocess.run(locked_command, cwd=ROOT, capture_output=True, text=True, timeout=10)
+                    check(blocked.returncode != 0 and 'momentanément occupée' in blocked.stderr, 'SQLite lock exhaustion reports a busy error without partial writes')
+                finally:
+                    db.rollback()
+                recovered = subprocess.run(locked_command, cwd=ROOT, capture_output=True, text=True, timeout=10)
+                check(recovered.returncode == 0 and db.execute('SELECT COUNT(*) FROM ticket').fetchone()[0] == count_before + 2, 'A new submission succeeds after releasing the SQLite lock')
+                if mailpit_url:
+                    mailpit_auth(base, mailpit_url, check)
+                check('PHP Fatal' not in (work / 'server.log').read_text(), 'No fatal PHP errors in server log')
+                print(json.dumps({'checks': len(checks), 'passed': checks}, ensure_ascii=False, indent=2), flush=True)
+                if serve:
+                    metadata = {'base_url': base, 'email': 'user1@example.test', 'employee_email': 'user2@example.test', 'password': password, 'work': str(work)}
+                    (Path(tempfile.gettempdir()) / 'helpdesk-http-session.json').write_text(json.dumps(metadata))
+                    print('Isolated browser server ready: ' + base, flush=True)
+                    while True:
+                        time.sleep(1)
+            finally:
+                server.terminate()
+                server.wait(timeout=10)
+                db.close()
+                metadata_path = Path(tempfile.gettempdir()) / 'helpdesk-http-session.json'
+                if serve and metadata_path.exists():
+                    metadata_path.unlink()
+    return len(checks)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--serve', action='store_true')
+    parser.add_argument('--mailpit-url')
+    arguments = parser.parse_args()
+    run(arguments.serve, arguments.mailpit_url)

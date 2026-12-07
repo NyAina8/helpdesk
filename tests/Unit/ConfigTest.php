@@ -93,4 +93,17 @@ class ConfigTest extends TestCase
         $this->assertSame('/myapp/', (new Config(['app' => ['base_url' => '/myapp/']]))->baseUrl());
         $this->assertSame('/', (new Config([]))->baseUrl());
     }
+    public function testProcessEnvironmentWorksWithoutEnvSuperglobal(): void
+    {
+        $previous = getenv('DB_SQLITE_PATH');
+        putenv('DB_SQLITE_PATH=database/isolated.sqlite');
+        try {
+            $config = new Config(Config::mergeEnv([], []));
+            self::assertSame('database/isolated.sqlite', $config->get('database.file_path'));
+            $config = new Config(Config::mergeEnv([], ['DB_SQLITE_PATH' => 'explicit.sqlite']));
+            self::assertSame('explicit.sqlite', $config->get('database.file_path'));
+        } finally {
+            putenv($previous === false ? 'DB_SQLITE_PATH' : 'DB_SQLITE_PATH=' . $previous);
+        }
+    }
 }

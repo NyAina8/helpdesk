@@ -62,13 +62,23 @@ final class DatabaseFactory
         return $db;
     }
 
+    public static function sqlitePath(string $path): string
+    {
+        if ($path === '') {
+            throw new InvalidArgumentException('database.file_path is required for sqlite');
+        }
+
+        if ($path !== ':memory:' && !preg_match('~^(?:[A-Za-z]:[\\\\/]|[\\\\/])~', $path)) {
+            $path = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $path);
+        }
+
+        return $path;
+    }
+
     private static function buildDsn(Config $config, string $driver): string
     {
         if ($driver === 'sqlite') {
-            $path = (string) $config->get('database.file_path', '');
-            if ($path === '') {
-                throw new InvalidArgumentException('database.file_path is required for sqlite');
-            }
+            $path = self::sqlitePath((string) $config->get('database.file_path', 'database/helpdesk.sqlite'));
 
             $dir = dirname($path);
             if (!is_dir($dir)) {

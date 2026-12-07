@@ -31,6 +31,9 @@ class HomeControllerTest extends TestCase
         ]);
         $app->map('request', fn () => $request);
         $twig = new Environment(new FilesystemLoader(dirname(__DIR__, 2) . '/app/views'), ['strict_variables' => true]);
+        $translator = new \App\Utils\Translator();
+        $twig->addExtension($translator);
+        $twig->addGlobal('translator', $translator);
         $twig->addGlobal('base_url', '/helpdesk/');
         $csrf = $this->createMock(Csrf::class);
         $csrf->method('token')->willReturn('valid-csrf');

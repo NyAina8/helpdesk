@@ -1,4 +1,6 @@
 <?php
+$translator ??= new \App\Utils\Translator();
+$translate ??= [$translator, 'text'];
 /**
  * @var array<string,mixed> $parametres
  * @var bool $estAdmin
@@ -12,6 +14,8 @@
  * @var int $nombrePages
  */
 require __DIR__ . '/../layouts/header.php'; ?>
+<p><a href="/tickets/nouveau?<?= htmlspecialchars(http_build_query($parametres)) ?>"><?= htmlspecialchars($translate('Créer un ticket')) ?></a></p>
+
 
 <?php
 
@@ -46,64 +50,64 @@ $fleche = function (string $colonne) use ($parametres): string {
 
 ?>
 
-<h2><?= $estAdmin ? 'Tous les tickets' : 'Mes tickets' ?></h2>
+<h2><?= $estAdmin ? $translate('Tous les tickets') : $translate('Mes tickets') ?></h2>
 
 <form action="/tickets" method="GET">
 
-    <label>Du <input type="date" name="debut" value="<?= htmlspecialchars($parametres['debut'] ?? '') ?>"></label>
-    <label>Au <input type="date" name="fin" value="<?= htmlspecialchars($parametres['fin'] ?? '') ?>"></label>
-    <label><input type="checkbox" name="attention" value="1" <?= $parametres['attention'] === '1' ? 'checked' : '' ?>> Priorité haute ou critique, non résolus</label>
-    <p>Période basée sur la date de création des tickets, bornes incluses.</p>
-    <label>Recherche :</label>
+    <label><?= htmlspecialchars($translate('Du')) ?> <input type="date" name="debut" value="<?= htmlspecialchars($parametres['debut'] ?? '') ?>"></label>
+    <label><?= htmlspecialchars($translate('Au')) ?> <input type="date" name="fin" value="<?= htmlspecialchars($parametres['fin'] ?? '') ?>"></label>
+    <label><input type="checkbox" name="attention" value="1" <?= $parametres['attention'] === '1' ? 'checked' : '' ?>> <?= htmlspecialchars($translate('Priorité haute ou critique, non résolus')) ?></label>
+    <p><?= htmlspecialchars($translate('Période basée sur la date de création des tickets, bornes incluses.')) ?></p>
+    <label><?= htmlspecialchars($translate('Recherche :')) ?></label>
 
     <input type="search"
            name="recherche"
-           placeholder="Rechercher un ticket"
+           placeholder="<?= htmlspecialchars($translate('Rechercher un ticket')) ?>"
            value="<?= htmlspecialchars($parametres['recherche']) ?>">
 
     <br><br>
 
-    <label>Catégorie :</label>
+    <label><?= htmlspecialchars($translate('Catégorie :')) ?></label>
 
     <select name="categorie">
-        <option value="0">Toutes les catégories</option>
+        <option value="0"><?= htmlspecialchars($translate('Toutes les catégories')) ?></option>
 
         <?php foreach ($categories as $c): ?>
             <option value="<?= (int) $c['id_categorie'] ?>"
                 <?= $parametres['categorie'] === (int) $c['id_categorie']
                     ? 'selected' : '' ?>>
 
-                <?= htmlspecialchars($c['libelle']) ?>
+                <?= htmlspecialchars($translate($c['libelle'])) ?>
             </option>
         <?php endforeach; ?>
     </select>
 
-    <label>Statut :</label>
+    <label><?= htmlspecialchars($translate('Statut :')) ?></label>
 
     <select name="statut">
-        <option value="0">Tous les statuts</option>
+        <option value="0"><?= htmlspecialchars($translate('Tous les statuts')) ?></option>
 
         <?php foreach ($statuts as $s): ?>
             <option value="<?= (int) $s['id_statut'] ?>"
                 <?= $parametres['statut'] === (int) $s['id_statut']
                     ? 'selected' : '' ?>>
 
-                <?= htmlspecialchars($s['libelle']) ?>
+                <?= htmlspecialchars($translate($s['libelle'])) ?>
             </option>
         <?php endforeach; ?>
     </select>
 
-    <label>Priorité :</label>
+    <label><?= htmlspecialchars($translate('Priorité :')) ?></label>
 
     <select name="priorite">
-        <option value="0">Toutes les priorités</option>
+        <option value="0"><?= htmlspecialchars($translate('Toutes les priorités')) ?></option>
 
         <?php foreach ($priorites as $p): ?>
             <option value="<?= (int) $p['id_priorite'] ?>"
                 <?= $parametres['priorite'] === (int) $p['id_priorite']
                     ? 'selected' : '' ?>>
 
-                <?= htmlspecialchars($p['libelle']) ?>
+                <?= htmlspecialchars($translate($p['libelle'])) ?>
             </option>
         <?php endforeach; ?>
     </select>
@@ -114,18 +118,18 @@ $fleche = function (string $colonne) use ($parametres): string {
     <input type="hidden" name="ordre"
            value="<?= htmlspecialchars($parametres['ordre']) ?>">
 
-    <button type="submit">Rechercher</button>
+    <button type="submit"><?= htmlspecialchars($translate('Rechercher')) ?></button>
 
-    <a href="/tickets">Réinitialiser</a>
+    <a href="/tickets"><?= htmlspecialchars($translate('Réinitialiser')) ?></a>
 
 </form>
 
-<p><?= $total ?> ticket(s) trouvé(s).</p>
+<p><?= $total ?> <?= htmlspecialchars($translate('ticket(s) trouvé(s).')) ?></p>
 
 <?php if (empty($tickets)): ?>
 
-    <p role="status">Aucun ticket ne correspond à votre recherche.</p>
-    <p><a href="/tickets">Réinitialiser les filtres</a></p>
+    <p role="status"><?= htmlspecialchars($translate('Aucun ticket ne correspond à votre recherche.')) ?></p>
+    <p><a href="/tickets"><?= htmlspecialchars($translate('Réinitialiser les filtres')) ?></a></p>
 
 <?php else: ?>
 
@@ -140,43 +144,43 @@ $fleche = function (string $colonne) use ($parametres): string {
 
                 <th>
                     <a href="<?= $urlTri('titre') ?>">
-                        Titre<?= $fleche('titre') ?>
+                        <?= htmlspecialchars($translate('Titre')) ?><?= $fleche('titre') ?>
                     </a>
                 </th>
 
                 <?php if ($estAdmin): ?>
                     <th>
                         <a href="<?= $urlTri('demandeur') ?>">
-                            Demandeur<?= $fleche('demandeur') ?>
+                            <?= htmlspecialchars($translate('Demandeur')) ?><?= $fleche('demandeur') ?>
                         </a>
                     </th>
                 <?php endif; ?>
 
                 <th>
                     <a href="<?= $urlTri('categorie') ?>">
-                        Catégorie<?= $fleche('categorie') ?>
+                        <?= htmlspecialchars($translate('Catégorie')) ?><?= $fleche('categorie') ?>
                     </a>
                 </th>
 
                 <th>
                     <a href="<?= $urlTri('statut') ?>">
-                        Statut<?= $fleche('statut') ?>
+                        <?= htmlspecialchars($translate('Statut')) ?><?= $fleche('statut') ?>
                     </a>
                 </th>
 
                 <th>
                     <a href="<?= $urlTri('priorite') ?>">
-                        Priorité<?= $fleche('priorite') ?>
+                        <?= htmlspecialchars($translate('Priorité')) ?><?= $fleche('priorite') ?>
                     </a>
                 </th>
 
                 <th>
                     <a href="<?= $urlTri('date') ?>">
-                        Date<?= $fleche('date') ?>
+                        <?= htmlspecialchars($translate('Date')) ?><?= $fleche('date') ?>
                     </a>
                 </th>
 
-                <th>Action</th>
+                <th><?= htmlspecialchars($translate('Action')) ?></th>
             </tr>
         </thead>
 
@@ -195,14 +199,14 @@ $fleche = function (string $colonne) use ($parametres): string {
                         </td>
                     <?php endif; ?>
 
-                    <td><?= htmlspecialchars($t['categorie']) ?></td>
-                    <td><?= htmlspecialchars($t['statut']) ?></td>
-                    <td><?= htmlspecialchars($t['priorite']) ?></td>
+                    <td><?= htmlspecialchars($translate($t['categorie'])) ?></td>
+                    <td><?= htmlspecialchars($translate($t['statut'])) ?></td>
+                    <td><?= htmlspecialchars($translate($t['priorite'])) ?></td>
                     <td><?= htmlspecialchars($t['date_creation']) ?></td>
 
                     <td>
                         <a href="/tickets/<?= (int) $t['id_ticket'] ?>?<?= htmlspecialchars(http_build_query($parametres)) ?>">
-                            Voir le détail
+                            <?= htmlspecialchars($translate('Voir le détail')) ?>
                         </a>
                     </td>
                 </tr>
@@ -212,9 +216,9 @@ $fleche = function (string $colonne) use ($parametres): string {
     </table>
 
     <p>
-        Affichage de <?= ($page - 1) * $limite + 1 ?>
-        à <?= min($page * $limite, $total) ?>
-        sur <?= $total ?> tickets.
+        <?= htmlspecialchars($translate('Affichage de')) ?> <?= ($page - 1) * $limite + 1 ?>
+        <?= htmlspecialchars($translate('à')) ?> <?= min($page * $limite, $total) ?>
+        <?= htmlspecialchars($translate('sur')) ?> <?= $total ?> <?= htmlspecialchars($translate('tickets.')) ?>
     </p>
 
     <?php if ($nombrePages > 1): ?>
@@ -223,11 +227,11 @@ $fleche = function (string $colonne) use ($parametres): string {
 
             <?php if ($page > 1): ?>
                 <a href="<?= $urlListe(['page' => 1]) ?>">
-                    Première
+                    <?= htmlspecialchars($translate('Première')) ?>
                 </a>
 
                 <a href="<?= $urlListe(['page' => $page - 1]) ?>">
-                    Précédente
+                    <?= htmlspecialchars($translate('Précédente')) ?>
                 </a>
             <?php endif; ?>
 
@@ -249,11 +253,11 @@ $fleche = function (string $colonne) use ($parametres): string {
 
             <?php if ($page < $nombrePages): ?>
                 <a href="<?= $urlListe(['page' => $page + 1]) ?>">
-                    Suivante
+                    <?= htmlspecialchars($translate('Suivante')) ?>
                 </a>
 
                 <a href="<?= $urlListe(['page' => $nombrePages]) ?>">
-                    Dernière
+                    <?= htmlspecialchars($translate('Dernière')) ?>
                 </a>
             <?php endif; ?>
 

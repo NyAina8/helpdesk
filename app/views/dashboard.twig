@@ -1,62 +1,47 @@
 {% extends 'layout.twig' %}
-{% block language %}fr{% endblock %}
-{% block title %}Tableau de bord — HelpDesk{% endblock %}
+{% block language %}{{ translator.language }}{% endblock %}
+{% block title %}{{ t('Tableau de bord') }} — HelpDesk{% endblock %}
 {% block styles %}{% endblock %}
-{% block header %}
-<header>
-    <strong>HelpDesk</strong>
-    <nav aria-label="Navigation principale">
-        <a href="{{ base_url }}">Tableau de bord</a>
-        <a href="{{ base_url }}profil">Profil et paramètres</a>
-        <a href="{{ base_url }}tickets">{{ estAdmin ? 'Tous les tickets' : 'Mes tickets' }}</a>
-        {% if estAdmin %}<a href="{{ base_url }}utilisateurs">Utilisateurs</a>{% endif %}
-    </nav>
-    <form action="{{ base_url }}logout" method="post">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button type="submit">Se déconnecter</button>
-    </form>
-</header>
-{% endblock %}
+{% block header %}{% include 'partials/navigation.twig' %}{% endblock %}
 {% block body %}
-<h1>Tableau de bord</h1>
-<p>Bienvenue {{ user.prenom|default('') }} {{ user.nom|default('') }}.</p>
+<h1>{{ t('Tableau de bord') }}</h1>
+<p>{{ t('Bienvenue') }} {{ user.prenom|default('') }} {{ user.nom|default('') }}.</p>
 <form action="{{ base_url }}" method="get">
-    <label>Du <input type="date" name="debut" value="{{ period.debut }}" required></label>
-    <label>Au <input type="date" name="fin" value="{{ period.fin }}" required></label>
-    <button type="submit">Afficher la période</button>
-    <a href="{{ base_url }}">30 derniers jours</a>
+    <label>{{ t('Du') }} <input type="date" name="debut" value="{{ period.debut }}" required></label>
+    <label>{{ t('Au') }} <input type="date" name="fin" value="{{ period.fin }}" required></label>
+    <button type="submit">{{ t('Afficher la période') }}</button>
+    <a href="{{ base_url }}">{{ t('30 derniers jours') }}</a>
 </form>
-<p>Tickets créés du {{ period.debut }} au {{ period.fin }}, bornes incluses. Maximum : 366 jours.</p>
-<p>Source : tickets de l’application, hors corbeille ; {{ estAdmin ? 'tous les utilisateurs' : 'vos tickets uniquement' }}.
-    État actuel des tickets, calculé le <time>{{ updated }}</time>. Les statuts ne représentent pas leur état historique à la fin de la période.</p>
+<p>{{ t('Tickets créés du') }} {{ period.debut }} {{ t('au') }} {{ period.fin }}{{ t(', bornes incluses. Maximum : 366 jours.') }}</p>
+<p>{{ t('Source : tickets de l’application, hors corbeille ;') }} {{ estAdmin ? t('tous les utilisateurs') : t('vos tickets uniquement') }}{{ t('. État actuel des tickets, calculé le') }} <time>{{ updated }}</time>{{ t('. Les statuts ne représentent pas leur état historique à la fin de la période.') }}</p>
 <section aria-labelledby="indicateurs">
-    <h2 id="indicateurs">Indicateurs clés</h2>
+    <h2 id="indicateurs">{{ t('Indicateurs clés') }}</h2>
     <dl>
-        <dt>Tickets créés sur la période</dt><dd><a href="{{ base_url }}tickets?{{ listQuery }}">{{ total }}</a></dd>
-        <dt>Non résolus actuellement</dt><dd>{{ active }}</dd>
-        <dt>Résolus actuellement</dt><dd>{{ resolved }}</dd>
+        <dt>{{ t('Tickets créés sur la période') }}</dt><dd><a href="{{ base_url }}tickets?{{ listQuery }}">{{ total }}</a></dd>
+        <dt>{{ t('Non résolus actuellement') }}</dt><dd>{{ active }}</dd>
+        <dt>{{ t('Résolus actuellement') }}</dt><dd>{{ resolved }}</dd>
     </dl>
 </section>
 <section aria-labelledby="alertes">
-    <h2 id="alertes">Alertes</h2>
+    <h2 id="alertes">{{ t('Alertes') }}</h2>
     {% if not notifications %}
-        <p>Notifications désactivées. <a href="{{ base_url }}profil">Modifier mes préférences</a></p>
+        <p>{{ t('Notifications désactivées.') }} <a href="{{ base_url }}profil">{{ t('Modifier mes préférences') }}</a></p>
     {% elseif attention > 0 %}
-        <p><strong>{{ attention }} ticket(s) de priorité haute ou critique non résolu(s)</strong> parmi les tickets créés sur la période.
-        <a href="{{ base_url }}tickets?{{ alertQuery }}">Consulter les tickets concernés</a></p>
+        <p><strong>{{ attention }} {{ t('ticket(s) de priorité haute ou critique non résolu(s)') }}</strong> {{ t('parmi les tickets créés sur la période.') }}
+        <a href="{{ base_url }}tickets?{{ alertQuery }}">{{ t('Consulter les tickets concernés') }}</a></p>
     {% else %}
-        <p role="status">Aucun ticket de priorité haute ou critique non résolu sur cette période.</p>
+        <p role="status">{{ t('Aucun ticket de priorité haute ou critique non résolu sur cette période.') }}</p>
     {% endif %}
 </section>
 <section aria-labelledby="graphiques">
-    <h2 id="graphiques">Répartition des tickets</h2>
-    {% if total == 0 %}<p role="status">Aucun ticket créé sur cette période.</p>{% else %}
+    <h2 id="graphiques">{{ t('Répartition des tickets') }}</h2>
+    {% if total == 0 %}<p role="status">{{ t('Aucun ticket créé sur cette période.') }}</p>{% else %}
         {% for title, groups in {'Par statut actuel': statuses, 'Par priorité': priorities} %}
         <figure>
-            <figcaption>{{ title }} — nombre de tickets (échelle de 0 à {{ total }})</figcaption>
+            <figcaption>{{ t(title) }} {{ t('— nombre de tickets (échelle de 0 à') }} {{ total }})</figcaption>
             <ul>
                 {% for group in groups %}
-                <li><a href="{{ base_url }}tickets?{{ group.query }}">{{ group.label }} : {{ group.total }}</a>
+                <li><a href="{{ base_url }}tickets?{{ group.query }}">{{ t(group.label) }} : {{ group.total }}</a>
                     <svg width="200" height="16" viewBox="0 0 200 16" aria-hidden="true" focusable="false">
                         <rect width="{{ group.total * 200 / total }}" height="16" fill="black" />
                     </svg>
@@ -68,13 +53,13 @@
     {% endif %}
 </section>
 <section aria-labelledby="actions">
-    <h2 id="actions">Raccourcis vers les actions</h2>
+    <h2 id="actions">{{ t('Raccourcis vers les actions') }}</h2>
     <ul>
-        <li><a href="{{ base_url }}tickets?{{ listQuery }}">Consulter les tickets de la période</a></li>
+        <li><a href="{{ base_url }}tickets?{{ listQuery }}">{{ t('Consulter les tickets de la période') }}</a></li>
         {% if estAdmin %}
-        <li><a href="{{ base_url }}utilisateurs">Consulter les utilisateurs</a></li>
-        <li><a href="{{ base_url }}corbeille">Gérer la corbeille</a></li>
-        <li><a href="{{ base_url }}journal-suppressions">Consulter le journal des suppressions</a></li>
+        <li><a href="{{ base_url }}utilisateurs">{{ t('Consulter les utilisateurs') }}</a></li>
+        <li><a href="{{ base_url }}corbeille">{{ t('Gérer la corbeille') }}</a></li>
+        <li><a href="{{ base_url }}journal-suppressions">{{ t('Consulter le journal des suppressions') }}</a></li>
         {% endif %}
     </ul>
 </section>

@@ -1,25 +1,27 @@
 <?php
+$translator ??= new \App\Utils\Translator();
+$translate ??= [$translator, 'text'];
 /**
  * @var string $csrf_token
  */
 ?>
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="<?= htmlspecialchars($translator->language()) ?>">
 <head>
     <meta charset="UTF-8">
-    <title>Inscription - HelpDesk</title>
+    <title><?= htmlspecialchars($translate('Inscription - HelpDesk')) ?></title>
 </head>
 <body>
     <?= $feedback_html ?? '' ?>
 
     <h1>HelpDesk</h1>
-    <h2>Inscription</h2>
+    <h2><?= htmlspecialchars($translate('Inscription')) ?></h2>
 
     <?php if (!empty($erreurs)): ?>
-        <p><strong>Erreur : vérifiez les informations saisies.</strong></p>
+        <p><strong><?= htmlspecialchars($translate('Erreur : vérifiez les informations saisies.')) ?></strong></p>
         <ul role="alert">
             <?php foreach ($erreurs as $erreur): ?>
-                <li><?= htmlspecialchars($erreur) ?></li>
+                <li><?= htmlspecialchars($translate($erreur)) ?></li>
             <?php endforeach; ?>
         </ul>
     <?php endif; ?>
@@ -28,45 +30,45 @@
          <input type="hidden" name="csrf_token"
        value="<?= htmlspecialchars($csrf_token) ?>">
 
-        <label>Nom</label>
+        <label><?= htmlspecialchars($translate('Nom')) ?></label>
         <input type="text" name="nom"
                value="<?= htmlspecialchars($nom ?? '') ?>" required>
 
         <br><br>
 
-        <label>Prénom</label>
+        <label><?= htmlspecialchars($translate('Prénom')) ?></label>
         <input type="text" name="prenom"
                value="<?= htmlspecialchars($prenom ?? '') ?>" required>
 
         <br><br>
 
-        <label>Adresse e-mail</label>
+        <label><?= htmlspecialchars($translate('Adresse e-mail')) ?></label>
         <input type="email" name="email"
                value="<?= htmlspecialchars($email ?? '') ?>" required>
 
         <br><br>
 
-        <label>Mot de passe</label>
+        <label><?= htmlspecialchars($translate('Mot de passe')) ?></label>
         <input type="password" name="mot_de_passe" required>
 
         <br><br>
 
-        <label>Confirmer le mot de passe</label>
+        <label><?= htmlspecialchars($translate('Confirmer le mot de passe')) ?></label>
         <input type="password" name="confirmation" required>
 
         <br><br>
 
-        <button type="submit">S'inscrire</button>
+        <button type="submit"><?= htmlspecialchars($translate('S\'inscrire')) ?></button>
 
     </form>
 
     <p>
-        Déjà un compte ?
-        <a href="/login">Se connecter</a>
+        <?= htmlspecialchars($translate('Déjà un compte ?')) ?>
+        <a href="/login"><?= htmlspecialchars($translate('Se connecter')) ?></a>
     </p>
 
 <?php if (isset($feedback_script_url)): ?>
-<script src="<?= htmlspecialchars($feedback_script_url) ?>" defer></script>
+<script nonce="<?= htmlspecialchars($csp_nonce ?? '') ?>" src="<?= htmlspecialchars($feedback_script_url) ?>" defer></script>
 <?php endif; ?>
 </body>
 </html>

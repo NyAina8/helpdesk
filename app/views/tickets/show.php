@@ -1,4 +1,6 @@
 <?php
+$translator ??= new \App\Utils\Translator();
+$translate ??= [$translator, 'text'];
 /**
  * @var bool $estAdmin
  * @var string $query
@@ -12,19 +14,19 @@
 require __DIR__ . '/../layouts/header.php';
 ?>
 
-<h2>Détail du ticket #<?= (int) $ticket['id_ticket'] ?></h2>
+<h2><?= htmlspecialchars($translate('Détail du ticket #')) ?><?= (int) $ticket['id_ticket'] ?></h2>
 
 <section>
 
-    <h3>Informations principales</h3>
+    <h3><?= htmlspecialchars($translate('Informations principales')) ?></h3>
 
     <p>
-        <strong>Titre :</strong>
+        <strong><?= htmlspecialchars($translate('Titre :')) ?></strong>
         <?= htmlspecialchars($ticket['titre']) ?>
     </p>
 
     <p>
-        <strong>Description :</strong>
+        <strong><?= htmlspecialchars($translate('Description :')) ?></strong>
     </p>
 
     <p>
@@ -32,7 +34,7 @@ require __DIR__ . '/../layouts/header.php';
     </p>
 
     <p>
-        <strong>Date de création :</strong>
+        <strong><?= htmlspecialchars($translate('Date de création :')) ?></strong>
         <?= htmlspecialchars($ticket['date_creation']) ?>
     </p>
 
@@ -42,27 +44,27 @@ require __DIR__ . '/../layouts/header.php';
 
 <section>
 
-    <h3>Informations associées</h3>
+    <h3><?= htmlspecialchars($translate('Informations associées')) ?></h3>
 
     <p>
-        <strong>Demandeur :</strong>
+        <strong><?= htmlspecialchars($translate('Demandeur :')) ?></strong>
         <?= htmlspecialchars($ticket['prenom']) ?>
         <?= htmlspecialchars($ticket['nom']) ?>
     </p>
 
     <p>
-        <strong>Catégorie :</strong>
-        <?= htmlspecialchars($ticket['categorie']) ?>
+        <strong><?= htmlspecialchars($translate('Catégorie :')) ?></strong>
+        <?= htmlspecialchars($translate($ticket['categorie'])) ?>
     </p>
 
     <p>
-        <strong>Statut :</strong>
-        <?= htmlspecialchars($ticket['statut']) ?>
+        <strong><?= htmlspecialchars($translate('Statut :')) ?></strong>
+        <?= htmlspecialchars($translate($ticket['statut'])) ?>
     </p>
 
     <p>
-        <strong>Priorité :</strong>
-        <?= htmlspecialchars($ticket['priorite']) ?>
+        <strong><?= htmlspecialchars($translate('Priorité :')) ?></strong>
+        <?= htmlspecialchars($translate($ticket['priorite'])) ?>
     </p>
 
 </section>
@@ -71,11 +73,11 @@ require __DIR__ . '/../layouts/header.php';
 
 <section>
 
-    <h3>Historique du ticket</h3>
+    <h3><?= htmlspecialchars($translate('Historique du ticket')) ?></h3>
 
     <?php if (empty($historique)): ?>
 
-        <p role="status">Aucun historique disponible pour ce ticket.</p>
+        <p role="status"><?= htmlspecialchars($translate('Aucun historique disponible pour ce ticket.')) ?></p>
 
     <?php else: ?>
 
@@ -83,9 +85,9 @@ require __DIR__ . '/../layouts/header.php';
 
             <thead>
                 <tr>
-                    <th>Date</th>
-                    <th>Action</th>
-                    <th>Description</th>
+                    <th><?= htmlspecialchars($translate('Date')) ?></th>
+                    <th><?= htmlspecialchars($translate('Action')) ?></th>
+                    <th><?= htmlspecialchars($translate('Description')) ?></th>
                 </tr>
             </thead>
 
@@ -99,11 +101,11 @@ require __DIR__ . '/../layouts/header.php';
                         </td>
 
                         <td>
-                            <?= htmlspecialchars($h['action']) ?>
+                            <?= htmlspecialchars($translate($h['action'])) ?>
                         </td>
 
                         <td>
-                            <?= htmlspecialchars($h['description'] ?? '') ?>
+                            <?= htmlspecialchars($translate($h['description'] ?? '')) ?>
                         </td>
                     </tr>
 
@@ -121,11 +123,14 @@ require __DIR__ . '/../layouts/header.php';
 
 <section>
 
-    <h3>Actions disponibles</h3>
+    <h3><?= htmlspecialchars($translate('Actions disponibles')) ?></h3>
+    <?php if ($estAdmin || $ticket['statut'] === 'Ouvert'): ?>
+        <p><a href="/tickets/<?= (int) $ticket['id_ticket'] ?>/modifier?<?= htmlspecialchars($query) ?>"><?= htmlspecialchars($translate('Modifier le ticket')) ?></a></p>
+    <?php endif; ?>
 
     <?php if ($estAdmin): ?>
 
-        <p><a href="/tickets/<?= (int) $ticket['id_ticket'] ?>/suppression">Mettre à la corbeille</a></p>
+        <p><a href="/tickets/<?= (int) $ticket['id_ticket'] ?>/suppression?<?= htmlspecialchars($query) ?>"><?= htmlspecialchars($translate('Mettre à la corbeille')) ?></a></p>
 
         <form
             action="/tickets/<?= (int) $ticket['id_ticket'] ?>/statut?<?= htmlspecialchars($query) ?>"
@@ -137,7 +142,7 @@ require __DIR__ . '/../layouts/header.php';
                 value="<?= htmlspecialchars($csrf_token) ?>">
 
             <label for="id_statut">
-                Changer le statut :
+                <?= htmlspecialchars($translate('Changer le statut :')) ?>
             </label>
 
             <select name="id_statut" id="id_statut" required>
@@ -149,7 +154,7 @@ require __DIR__ . '/../layouts/header.php';
                         <?= (int) $s['id_statut'] === (int) $ticket['id_statut']
                             ? 'selected' : '' ?>>
 
-                        <?= htmlspecialchars($s['libelle']) ?>
+                        <?= htmlspecialchars($translate($s['libelle'])) ?>
 
                     </option>
 
@@ -158,26 +163,26 @@ require __DIR__ . '/../layouts/header.php';
             </select>
 
             <button type="submit">
-                Enregistrer le statut
+                <?= htmlspecialchars($translate('Enregistrer le statut')) ?>
             </button>
 
         </form>
 
     <?php else: ?>
 
-        <p>Vous pouvez consulter ce ticket et son historique.</p>
+        <p><?= htmlspecialchars($translate('Vous pouvez consulter ce ticket et son historique.')) ?></p>
 
     <?php endif; ?>
 
     <p>
         <a href="<?= htmlspecialchars($urlDetail) ?>">
-            Lien direct vers ce ticket
+            <?= htmlspecialchars($translate('Lien direct vers ce ticket')) ?>
         </a>
     </p>
 
     <p>
         <a href="<?= htmlspecialchars($urlRetour) ?>">
-            Retour à la liste des tickets
+            <?= htmlspecialchars($translate('Retour à la liste des tickets')) ?>
         </a>
     </p>
 

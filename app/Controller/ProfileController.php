@@ -55,11 +55,27 @@ class ProfileController
             $this->app->halt($exception->getCode(), $exception->getMessage());
             return;
         }
+        $fieldErrors = [];
+        if ($error !== '' && $this->input('action') === 'profile') {
+            foreach (['nom', 'prenom'] as $field) {
+                $profile[$field] = $this->input($field);
+                $length = strlen(trim($profile[$field]));
+                if ($length < 2 || $length > 100) {
+                    $fieldErrors[$field] = 'Entre 2 et 100 octets.';
+                }
+            }
+            $profile['notifications'] = $this->input('notifications') === '1';
+            if (in_array($this->input('langue'), ['fr', 'en'], true)) {
+                $profile['langue'] = $this->input('langue');
+            } else {
+                $fieldErrors['langue'] = 'Langue invalide.';
+            }
+        }
         $notice = $this->session->get('profile_notice');
         $this->session->delete('profile_notice');
         $this->app->response()->header('Cache-Control', 'no-store');
         $this->app->response()->write($this->twig->render('profile.twig', [
-            'profile' => $profile, 'error' => $error, 'notice' => $notice,
+            'profile' => $profile, 'error' => $error, 'notice' => $notice, 'field_errors' => $fieldErrors,
             'csrf_token' => $this->csrf->token(),
         ]));
     }

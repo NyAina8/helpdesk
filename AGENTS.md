@@ -137,6 +137,7 @@ $app->registerContainerHandler(function ($class, $params) use ($container) {
 
 | Env var | Config path |
 |---------|-------------|
+| `APP_URL` | `app.url` |
 | `APP_ENV` | `app.env` |
 | `APP_DEBUG` | `app.debug` |
 | `FLIGHT_BASE_URL` | `app.base_url` |
@@ -147,6 +148,8 @@ $app->registerContainerHandler(function ($class, $params) use ($container) {
 | `DB_USERNAME` | `database.user` |
 | `DB_PASSWORD` | `database.password` |
 | `DB_SQLITE_PATH` | `database.file_path` |
+| `SESSION_SAVE_PATH` | `session.save_path` |
+| `SESSION_PREFIX` | `session.prefix` |
 
 Unmapped env vars are ignored. Never put `$_ENV[...]` expressions in `config.php` (Runway rewrites the file as static literals).
 
@@ -168,7 +171,7 @@ Do not document phantom commands. Do not build product around `ai:init` / `ai:ge
 
 - Connection: `flight\database\SimplePdo` (not deprecated PdoWrapper as the public API)
 - Migrations: driver-specific files — plain `.sql` for SQLite, `.mysql.sql` for MySQL (see `migrations/AGENTS.md`)
-- Default: **SQLite** (`database.sqlite`)
+- Default: **SQLite** (`database/helpdesk.sqlite`)
 - Models: ActiveRecord only — no parallel static Model base
 - App code **injects** `SimplePdo`; optional `Flight::db()` is for ecosystem only
 

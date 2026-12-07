@@ -23,3 +23,10 @@
 /phpunit.xml
 /coverage/
 /clover.xml
+/app/config/config.php
+/database-before-*.sqlite*
+/*-backup-*.sqlite*
+*.bak
+*.orig
+*.rej
+__pycache__/

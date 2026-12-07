@@ -1,33 +1,33 @@
 {% extends 'tickets/trash_layout.twig' %}
-{% set labels = {'suppression': 'Mettre à la corbeille', 'restauration': 'Restaurer le ticket', 'purge': 'Supprimer définitivement'} %}
-{% block title %}{{ labels[action] }}{% endblock %}
+{% set labels = {'suppression': t('Mettre à la corbeille'), 'restauration': t('Restaurer le ticket'), 'purge': t('Supprimer définitivement')} %}
+{% block title %}{{ t(labels[action]) }}{% endblock %}
 {% block body %}
-    <h1>{{ labels[action] }}</h1>
+    <h1>{{ t(labels[action]) }}</h1>
     <div class="panel">
-        <h2>Ticket #{{ ticket.id_ticket }} · {{ ticket.titre }}</h2>
+        <h2>{{ t('Ticket #') }}{{ ticket.id_ticket }} · {{ ticket.titre }}</h2>
         {% if action == 'suppression' %}
-            <p>Ce ticket sera masqué dans les listes et ne pourra plus être modifié. Son contenu et ses {{ ticket.history_count }} entrée(s) d’historique seront conservés.</p>
-            <p>Vous pourrez le restaurer depuis la corbeille.</p>
+            <p>{{ t('Ce ticket sera masqué dans les listes et ne pourra plus être modifié. Son contenu et ses') }} {{ ticket.history_count }} {{ t('entrée(s) d’historique seront conservés.') }}</p>
+            <p>{{ t('Vous pourrez le restaurer depuis la corbeille.') }}</p>
         {% elseif action == 'restauration' %}
-            <p>Ce ticket redeviendra visible pour son demandeur et les administrateurs, avec son statut et son historique conservés.</p>
+            <p>{{ t('Ce ticket redeviendra visible pour son demandeur et les administrateurs, avec son statut et son historique conservés.') }}</p>
         {% else %}
             <div class="warning">
-                <p><strong>Cette action est irréversible.</strong> Le ticket et ses {{ ticket.history_count }} entrée(s) d’historique seront effacés définitivement.</p>
-                <p>Les comptes, catégories, priorités et statuts seront conservés. Le journal des suppressions gardera une trace de l’action.</p>
+                <p><strong>{{ t('Cette action est irréversible.') }}</strong> {{ t('Le ticket et ses') }} {{ ticket.history_count }} {{ t('entrée(s) d’historique seront effacés définitivement.') }}</p>
+                <p>{{ t('Les comptes, catégories, priorités et statuts seront conservés. Le journal des suppressions gardera une trace de l’action.') }}</p>
             </div>
         {% endif %}
-        <form action="{{ base_url }}tickets/{{ ticket.id_ticket }}/{{ action }}" method="post">
+        <form action="{{ base_url }}tickets/{{ ticket.id_ticket }}/{{ action }}{{ return_query|default('') }}" method="post">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="confirmation" value="{{ confirmation }}">
             {% if action == 'purge' %}
-                <label for="ticket_number">Pour confirmer, saisissez le numéro {{ ticket.id_ticket }} :</label>
+                <label for="ticket_number">{{ t('Pour confirmer, saisissez le numéro') }} {{ ticket.id_ticket }} :</label>
                 <input id="ticket_number" name="ticket_number" type="text" inputmode="numeric" autocomplete="off" required pattern="{{ ticket.id_ticket }}">
             {% endif %}
             <div class="actions">
-                <button type="submit"{% if action != 'restauration' %} class="danger"{% endif %}>Confirmer : {{ labels[action]|lower }}</button>
-                <a href="{{ base_url }}{% if action == 'suppression' %}tickets/{{ ticket.id_ticket }}{% else %}corbeille{% endif %}">Annuler</a>
+                <button type="submit"{% if action != 'restauration' %} class="danger"{% endif %}>{{ t('Confirmer :') }} {{ labels[action]|lower }}</button>
+                <a href="{{ base_url }}{% if action == 'suppression' %}tickets/{{ ticket.id_ticket }}{% else %}corbeille{% endif %}{{ return_query|default('') }}">{{ t('Annuler') }}</a>
             </div>
         </form>
-        <p class="muted">Cette confirmation expire après 15 minutes. L’action sera enregistrée dans le journal.</p>
+        <p class="muted">{{ t('Cette confirmation expire après 15 minutes. L’action sera enregistrée dans le journal.') }}</p>
     </div>
 {% endblock %}

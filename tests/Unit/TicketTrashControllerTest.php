@@ -62,6 +62,9 @@ class TicketTrashControllerTest extends TestCase
         $role->method('estAdmin')->willReturnCallback(fn (int $id): bool => $this->admin && $id === 1);
         $this->trash = $this->createMock(TicketTrash::class);
         $twig = new Environment(new FilesystemLoader(dirname(__DIR__, 2) . '/app/views'), ['strict_variables' => true]);
+        $translator = new \App\Utils\Translator();
+        $twig->addExtension($translator);
+        $twig->addGlobal('translator', $translator);
         $feedback = new \App\Utils\Feedback($session);
         $twig->addGlobal('feedback', $feedback);
         $twig->addGlobal('base_url', '/helpdesk/');
@@ -229,5 +232,25 @@ class TicketTrashControllerTest extends TestCase
                 self::assertFalse($route->matchUrl('/tickets/7/invalid'));
             }
         }
+    }
+    public function testConfirmationRetainsOnlyAllowedListContext(): void
+    {
+        $this->request->query->setData(['recherche' => '<script>', 'page' => '3', 'redirect' => 'https://example.test']);
+        $this->confirm();
+        $html = $this->app->response()->getBody();
+        self::assertStringContainsString('/suppression?recherche=%3Cscript%3E&amp;page=3', $html);
+        self::assertStringContainsString('/tickets/7?recherche=%3Cscript%3E&amp;page=3', $html);
+        self::assertStringNotContainsString('example.test', $html);
+    }
+
+    public function testPurgeReturnsToTheSameTrashPage(): void
+    {
+        $this->request->query->setData(['page' => '3']);
+        $this->confirm('purge');
+        $this->request->data['ticket_number'] = '7';
+        $this->trash->expects(self::once())->method('apply')->with(7, 1, 'purge', 'trash-version');
+        $this->controller->execute('7', 'purge');
+        self::assertSame('/helpdesk/corbeille?page=3', $this->redirect);
+        self::assertSame(303, $this->status);
     }
 }

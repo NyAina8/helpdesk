@@ -1,24 +1,24 @@
 {% extends 'tickets/trash_layout.twig' %}
-{% block title %}Journal des suppressions{% endblock %}
+{% block title %}{{ t('Journal des suppressions') }}{% endblock %}
 {% block body %}
-    <h1>Journal des suppressions</h1>
-    <p>Ce journal conserve les mises à la corbeille, les restaurations et les suppressions définitives, même après l’effacement d’un ticket.</p>
+    <h1>{{ t('Journal des suppressions') }}</h1>
+    <p>{{ t('Ce journal conserve les mises à la corbeille, les restaurations et les suppressions définitives, même après l’effacement d’un ticket.') }}</p>
     <div class="panel table-scroll">
-    {% set labels = {'suppression': 'Mise à la corbeille', 'restauration': 'Restauration', 'purge': 'Suppression définitive'} %}
+    {% set labels = {'suppression': t('Mise à la corbeille'), 'restauration': t('Restauration'), 'purge': t('Suppression définitive')} %}
     {% if events is empty %}
-        <p role="status">Aucune action sur cette page.</p>
+        <p role="status">{{ t('Aucune action sur cette page.') }}</p>
     {% else %}
         <table>
-            <caption>Actions enregistrées · page {{ page }}</caption>
-            <thead><tr><th>Date (UTC)</th><th>Action</th><th>Ticket</th><th>Administrateur</th></tr></thead>
+            <caption>{{ t('Actions enregistrées · page') }} {{ page }}</caption>
+            <thead><tr><th>{{ t('Date (UTC)') }}</th><th>{{ t('Action') }}</th><th>{{ t('Ticket') }}</th><th>{{ t('Administrateur') }}</th></tr></thead>
             <tbody>{% for event in events %}
-                <tr><td>{{ event.date_action }}</td><td>{{ labels[event.action] }}</td><td>#{{ event.id_ticket }} · {{ event.titre_ticket }}</td><td>{{ event.nom_auteur }} (#{{ event.id_auteur }})</td></tr>
+                <tr><td>{{ event.date_action }}</td><td>{{ t(labels[event.action]) }}</td><td>#{{ event.id_ticket }} · {{ event.titre_ticket }}</td><td>{{ event.nom_auteur }} (#{{ event.id_auteur }})</td></tr>
             {% endfor %}</tbody>
         </table>
     {% endif %}
     </div>
     <nav aria-label="Pagination">
-        {% if page > 1 %}<a href="{{ base_url }}journal-suppressions?page={{ page - 1 }}">Page précédente</a>{% endif %}
-        {% if has_next %}<a href="{{ base_url }}journal-suppressions?page={{ page + 1 }}">Page suivante</a>{% endif %}
+        {% if page > 1 %}<a href="{{ base_url }}journal-suppressions?page={{ page - 1 }}">{{ t('Page précédente') }}</a>{% endif %}
+        {% if has_next %}<a href="{{ base_url }}journal-suppressions?page={{ page + 1 }}">{{ t('Page suivante') }}</a>{% endif %}
     </nav>
 {% endblock %}

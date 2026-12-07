@@ -22,12 +22,13 @@ class AuthController
         private TentativeConnexion $tentative,
         private Jeton $jeton,
         private Mailer $mailer,
-        private Feedback $feedback
+        private Feedback $feedback,
+        private \App\Utils\Config $config
     ) {}
 
     private function post(string $nom): string
     {
-        $valeur = $_POST[$nom] ?? '';
+        $valeur = $this->app->request()->data[$nom] ?? '';
 
         return is_string($valeur) ? $valeur : '';
     }
@@ -40,12 +41,13 @@ class AuthController
             $type
         );
 
+        $origin = rtrim((string) $this->config->get('app.url', 'http://localhost:8000'), '/');
         if ($type === 'verification') {
             $sujet = 'Vérification de votre adresse e-mail';
-            $lien = 'http://localhost:8000/verify-email?token=' . $token;
+            $lien = $origin . '/verify-email?token=' . $token;
         } else {
             $sujet = 'Réinitialisation de votre mot de passe';
-            $lien = 'http://localhost:8000/reset-password?token=' . $token;
+            $lien = $origin . '/reset-password?token=' . $token;
         }
 
         try {
@@ -199,7 +201,7 @@ class AuthController
 
     public function showVerification(): void
     {
-        $token = $_GET['token'] ?? '';
+        $token = $this->app->request()->query['token'] ?? '';
 
         if (!is_string($token) || $token === '') {
             $this->app->render('auth/email.php', [
@@ -275,7 +277,7 @@ class AuthController
 
     public function showResetPassword(): void
     {
-        $token = $_GET['token'] ?? '';
+        $token = $this->app->request()->query['token'] ?? '';
 
         if (!is_string($token) ||
             $this->jeton->trouver($token, 'reset') === null) {

@@ -23,6 +23,7 @@ final class Config
      * @var array<string,string>
      */
     public const ENV_MAP = [
+        'APP_URL' => 'app.url',
         'APP_ENV' => 'app.env',
         'APP_DEBUG' => 'app.debug',
         'FLIGHT_BASE_URL' => 'app.base_url',
@@ -33,6 +34,8 @@ final class Config
         'DB_USERNAME' => 'database.user',
         'DB_PASSWORD' => 'database.password',
         'DB_SQLITE_PATH' => 'database.file_path',
+        'SESSION_SAVE_PATH' => 'session.save_path',
+        'SESSION_PREFIX' => 'session.prefix',
     ];
 
     /**
@@ -120,12 +123,11 @@ final class Config
         $merged = $fileConfig;
 
         foreach (self::ENV_MAP as $envKey => $configPath) {
-            if (!array_key_exists($envKey, $env)) {
+            $raw = $env[$envKey] ?? getenv($envKey);
+            if ($raw === false) {
                 continue;
             }
-
-            $raw = $env[$envKey];
-            if ($raw === null || $raw === '') {
+            if ($raw === '') {
                 continue;
             }
 

@@ -1,10 +1,10 @@
 {% set messages = feedback is defined ? feedback.pull() : [] %}
 {% if messages %}
-<section aria-label="Notifications">
+<section aria-label="{{ t('Notifications') }}">
     {% for message in messages %}
     <div role="status" data-feedback-message>
-        <p><strong>Succès :</strong> {{ message.message }}</p>
-        <button type="button" data-feedback-dismiss>Fermer cette notification</button>
+        <p><strong>{{ t('Succès :') }}</strong> {{ t(message.message) }}</p>
+        <button type="button" data-feedback-dismiss>{{ t('Fermer cette notification') }}</button>
     </div>
     {% endfor %}
 </section>

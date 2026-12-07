@@ -50,6 +50,17 @@ $app->map('notFound', function () use ($app, $session) {
     exit;
 });
 
+$app->map('methodNotFound', function (\flight\net\Route $route) use ($app) {
+    $methods = [];
+    foreach ($app->router()->getRoutes() as $candidate) {
+        if ($candidate->matchUrl($app->request()->url)) {
+            $methods = array_merge($methods, $candidate->methods);
+        }
+    }
+    $app->response()->header('Allow', implode(', ', array_unique($methods)));
+    $app->halt(405, 'Méthode non autorisée.');
+});
+
 $app->before('start', function () use ($app) {
 
     $app->__call('make', [SecurityHeadersMiddleware::class])->before([]);
@@ -81,10 +92,17 @@ $router->group('', function (Router $router) {
     $router->group('', function (Router $router) {
 
         $router->get('/', [HomeController::class, 'index']);
+        $router->get('/notifications', [\App\Controller\NotificationController::class, 'index']);
+        $router->post('/notifications/@id:[0-9]+/lire', [\App\Controller\NotificationController::class, 'read']);
         $router->get('/profil', [ProfileController::class, 'index']);
         $router->post('/profil', [ProfileController::class, 'save']);
 
         $router->post('/logout', [AuthController::class, 'logout']);
+
+        $router->get('/tickets/nouveau', [\App\Controller\TicketFormController::class, 'form']);
+        $router->post('/tickets/nouveau', [\App\Controller\TicketFormController::class, 'form']);
+        $router->get('/tickets/@id:[0-9]+/modifier', [\App\Controller\TicketFormController::class, 'form']);
+        $router->post('/tickets/@id:[0-9]+/modifier', [\App\Controller\TicketFormController::class, 'form']);
 
         $router->get('/tickets', [TicketController::class, 'index']);
         $router->get('/tickets/@id:[0-9]+', [

@@ -23,6 +23,8 @@ class Ticket
                     t.date_creation,
                     t.id_utilisateur,
                     t.id_statut,
+                    t.id_categorie,
+                    t.id_priorite,
                     c.libelle AS categorie,
                     s.libelle AS statut,
                     p.libelle AS priorite,
@@ -372,6 +374,11 @@ class Ticket
                     'id' => $idTicket
                 ]);
 
+                $stmt = $this->db->prepare('INSERT INTO notification (id_utilisateur, id_ticket, ancien_statut, nouveau_statut)
+                    SELECT u.id_utilisateur, ?, ?, ? FROM utilisateur u
+                    LEFT JOIN utilisateur_preferences p ON p.id_utilisateur = u.id_utilisateur
+                    WHERE u.id_utilisateur = ? AND COALESCE(p.notifications, 1) = 1');
+                $stmt->execute([$idTicket, $ticket['statut'], $nouveauStatut['libelle'], $ticket['id_utilisateur']]);
                 $this->db->exec('COMMIT');
 
                 return true;

@@ -1,10 +1,12 @@
     <hr>
     <footer>
-        <p>HelpDesk — Assistance informatique</p>
+        <p><?= htmlspecialchars(($translate ?? static fn (string $text): string => $text)('HelpDesk — Assistance informatique')) ?></p>
     </footer>
 
-<?php if (isset($feedback_script_url)): ?>
-<script src="<?= htmlspecialchars($feedback_script_url) ?>" defer></script>
+<?php
+$translator ??= new \App\Utils\Translator();
+$translate ??= [$translator, 'text']; if (isset($feedback_script_url)): ?>
+<script nonce="<?= htmlspecialchars($csp_nonce ?? '') ?>" src="<?= htmlspecialchars($feedback_script_url) ?>" defer></script>
 <?php endif; ?>
 </body>
 </html>

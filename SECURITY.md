@@ -33,7 +33,7 @@ For apps **you** deploy from this skeleton, you own runtime security (hosting, T
 
 - Only **`public/`** should be the web server document root.
 - Do not place secrets, `.env`, SQLite DB files, or `app/` under a publicly served path.
-- Default SQLite file lives at project root (`database.sqlite`) — ensure the server cannot serve the project root as static files.
+- Default SQLite file lives outside the web root (`database/helpdesk.sqlite`) — ensure the server cannot serve the project root as static files.
 
 ---
 
@@ -51,7 +51,7 @@ When adding pages with third-party scripts, styles, or iframes, **update CSP del
 ### CSP nonce
 
 - Bootstrap generates `csp_nonce` per request and stores it on the Engine.
-- Twig gets `csp_nonce` as a global; use it on inline `<script>` / `<style>` if you add any.
+- Twig and native PHP views receive the request `csp_nonce`; use it on every script tag, including external scripts under the strict-dynamic policy.
 - Prefer external assets under `public/` with `'self'` over large inline blocks.
 
 ---
@@ -80,7 +80,7 @@ When adding pages with third-party scripts, styles, or iframes, **update CSP del
 - Prefer **`flightphp/session`** (already wired) over raw `$_SESSION`.
 - When you add login: regenerate session id after privilege change; use HTTPS in production; set cookie flags appropriately for your deploy.
 - Do not store passwords in plain text; use `password_hash` / `password_verify` (or a maintained auth library).
-- CSRF protection is **not** shipped by default in this minimal skeleton — if you add cookie-session form POSTs that change state, add CSRF (or equivalent) and document it; see Flight security docs.
+- Cookie-session POST forms use `CsrfMiddleware` and a server-generated CSRF token. Keep this protection on routes that change state.
 
 ---
 
