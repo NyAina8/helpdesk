@@ -7,8 +7,10 @@ namespace Tests\Unit;
 use App\Model\Role;
 use App\Utils\Commandes;
 use App\Utils\Config;
+use App\Utils\DashboardCommercial;
 use App\Utils\DatabaseFactory;
 use App\Utils\TransactionSqlite;
+use DateTimeImmutable;
 use DomainException;
 use flight\database\SimplePdo;
 use PHPUnit\Framework\TestCase;
@@ -178,7 +180,7 @@ final class CommandesTest extends TestCase
         $this->commandes->transition(1, $id, 2, 'confirmer');
         $this->commandes->transition(3, $id, 3, 'terminer');
         $this->creer(3);
-        $dashboard = new \App\Utils\DashboardCommercial($this->db, new Role($this->db));
+        $dashboard = new DashboardCommercial($this->db, new Role($this->db));
         $p = ['debut' => gmdate('Y-m-d'), 'fin' => gmdate('Y-m-d')];
         $global = $dashboard->indicateurs(3, $p);
         $employe = $dashboard->indicateurs(1, $p);
@@ -190,6 +192,43 @@ final class CommandesTest extends TestCase
         self::assertSame((int) $this->db->fetchField('SELECT COUNT(*) FROM client WHERE date_suppression IS NULL'), $global['clients']);
         $this->commandes->transition(3, $id, 4, 'archiver');
         self::assertSame(0, $dashboard->indicateurs(1, $p)['montant']);
+    }
+
+    public function testOrdersTodayFollowMadagascarMidnightsWithUtcTimestamps(): void
+    {
+        $dashboard = new DashboardCommercial($this->db, new Role($this->db));
+        $periode = ['debut' => '2026-12-01', 'fin' => '2026-12-01'];
+        $maintenant = new DateTimeImmutable('2026-12-07T21:00:00Z');
+        $insert = $this->db->prepare('INSERT INTO commande(reference,id_client,id_createur,date_creation) VALUES (?,1,1,?)');
+
+        foreach ([
+            ['2026-12-07 20:59:59', 0],
+            ['2026-12-07 21:00:00', 1],
+            ['2026-12-08 20:59:59', 2],
+            ['2026-12-08 21:00:00', 2],
+        ] as $index => [$dateCreation, $total]) {
+            $insert->execute(['JOUR-' . $index, $dateCreation]);
+            $indicateurs = $dashboard->indicateurs(1, $periode, $maintenant);
+            self::assertSame($total, $indicateurs['commandes_du_jour'], $dateCreation);
+            self::assertSame(0, $indicateurs['total']);
+        }
+    }
+
+    public function testOrdersTodayExcludeArchivesAndRespectRoleScope(): void
+    {
+        $this->db->exec("INSERT INTO commande(reference,id_client,id_createur,statut,date_creation,date_suppression) VALUES
+            ('EMP-ACTIVE',1,1,'brouillon','2026-12-08 07:00:00',NULL),
+            ('GEST-ACTIVE',1,3,'annulee','2026-12-08 07:00:00',NULL),
+            ('EMP-ARCHIVEE',1,1,'annulee','2026-12-08 07:00:00','2026-12-08 08:00:00'),
+            ('GEST-ARCHIVEE',1,3,'terminee','2026-12-08 07:00:00','2026-12-08 08:00:00')");
+        $dashboard = new DashboardCommercial($this->db, new Role($this->db));
+        $periode = ['debut' => '2026-12-08', 'fin' => '2026-12-08'];
+        $maintenant = new DateTimeImmutable('2026-12-08T09:00:00Z');
+
+        self::assertSame(1, $dashboard->indicateurs(1, $periode, $maintenant)['commandes_du_jour']);
+        self::assertSame(2, $dashboard->indicateurs(2, $periode, $maintenant)['commandes_du_jour']);
+        self::assertSame(2, $dashboard->indicateurs(3, $periode, $maintenant)['commandes_du_jour']);
+        $this->refuse(403, fn () => $dashboard->indicateurs(0, $periode, $maintenant));
     }
 
     public function testDeferredStockIsIntegratedOnceWhenProductTypeReturns(): void

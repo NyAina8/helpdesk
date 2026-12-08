@@ -180,6 +180,7 @@ def run(serve=False):
                 check(manager.request('/commandes/999999').status == 404, 'Unknown order 404')
                 check(manager.request('/commandes?statut=annulee&client=1&tri=montant&ordre=asc').status == 200, 'Combined filters and amount sort')
                 check('Activité commerciale' in employee.request('/').body and 'Vos commandes uniquement' in employee.body, 'Employee commercial dashboard scope')
+                check(re.search(r'<dt>Commandes du jour</dt><dd>\d+</dd>', employee.body), 'Commercial dashboard displays today’s order count')
                 check('Clients actifs actuellement' in manager.request('/').body, 'Manager sees global KPIs')
                 check('<svg' in manager.body, 'Commercial SVG chart')
                 check('nonce=' in manager.body and 'strict-dynamic' in manager.headers.get('Content-Security-Policy', ''), 'CSP preserved')

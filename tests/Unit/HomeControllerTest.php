@@ -40,7 +40,7 @@ class HomeControllerTest extends TestCase
         $profiles = $this->createMock(Profile::class);
         $profiles->method('get')->willReturn(['notifications' => $notifications ? 1 : 0]);
         $commerce = $this->createMock(\App\Utils\DashboardCommercial::class);
-        $commerce->method('indicateurs')->willReturn(['global' => $admin, 'clients' => 0, 'produits' => 0, 'ruptures' => 0, 'montant' => 0, 'total' => 0, 'statuts' => []]);
+        $commerce->method('indicateurs')->willReturn(['global' => $admin, 'clients' => 0, 'produits' => 0, 'ruptures' => 0, 'montant' => 0, 'total' => 0, 'commandes_du_jour' => $admin ? 0 : 4, 'statuts' => []]);
         return new HomeController($app, $session, $role, $ticket, $twig, $csrf, $profiles, $commerce);
     }
 
@@ -64,6 +64,7 @@ class HomeControllerTest extends TestCase
         self::assertStringContainsString('Critique : 3', $html);
         self::assertStringContainsString('Source :', $html);
         self::assertStringContainsString('vos tickets uniquement', $html);
+        self::assertStringContainsString('<dt>Commandes du jour</dt><dd>4</dd>', $html);
         self::assertStringContainsString('<svg', $html);
         self::assertStringNotContainsString('<style', $html);
         self::assertStringNotContainsString('style=', $html);
@@ -79,6 +80,7 @@ class HomeControllerTest extends TestCase
         $html = $app->response()->getBody();
         self::assertStringContainsString('Aucun ticket créé', $html);
         self::assertStringContainsString('Gérer la corbeille', $html);
+        self::assertStringContainsString('<dt>Commandes du jour</dt><dd>0</dd>', $html);
         self::assertStringNotContainsString('<svg', $html);
     }
 

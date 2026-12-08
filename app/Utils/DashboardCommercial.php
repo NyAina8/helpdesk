@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Utils;
 
 use App\Model\Role;
+use DateTimeImmutable;
+use DateTimeZone;
 use DomainException;
 use flight\database\SimplePdo;
 use PDO;
@@ -16,7 +18,7 @@ class DashboardCommercial
     /** @param array{debut:string,fin:string} $periode
      * @return array<string,mixed>
      */
-    public function indicateurs(int $acteur, array $periode): array
+    public function indicateurs(int $acteur, array $periode, ?DateTimeImmutable $maintenant = null): array
     {
         $role = $this->roles->nom($acteur);
         if (!in_array($role, Role::ROLES, true)) {
@@ -32,6 +34,15 @@ class DashboardCommercial
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $s) {
             $statuts[(string) $s['statut']] = (int) $s['total'];
         }
+        $madagascar = new DateTimeZone('Indian/Antananarivo');
+        $debutJour = ($maintenant ?? new DateTimeImmutable('now', $madagascar))->setTimezone($madagascar)->setTime(0, 0);
+        $finJour = $debutJour->modify('+1 day');
+        // SQLite enregistre les dates de création en UTC.
+        $utc = new DateTimeZone('UTC');
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM commande o WHERE o.date_suppression IS NULL AND o.date_creation>=? AND o.date_creation<? $scope");
+        $stmt->execute([$debutJour->setTimezone($utc)->format('Y-m-d H:i:s'), $finJour->setTimezone($utc)->format('Y-m-d H:i:s')]);
+        $commandesDuJour = (int) $stmt->fetchColumn();
+
         // Une somme monétaire SQL est lancée seulement lorsque sa borne est entière et sûre.
         $where = "o.statut='terminee' AND o.date_suppression IS NULL AND o.date_terminaison>=? AND o.date_terminaison<? $scope";
         $stmt = $this->db->prepare("SELECT COUNT(*) FROM commande o WHERE $where");
@@ -46,6 +57,6 @@ class DashboardCommercial
         $clients = $global ? (int) $this->db->fetchField('SELECT COUNT(*) FROM client WHERE date_suppression IS NULL') : null;
         $produits = $global ? (int) $this->db->fetchField('SELECT COUNT(*) FROM produit p JOIN categorie_commerciale c USING(id_categorie_commerciale) WHERE p.date_suppression IS NULL AND c.date_suppression IS NULL AND p.actif=1') : null;
         $ruptures = $global ? (int) $this->db->fetchField("SELECT COUNT(*) FROM produit p JOIN categorie_commerciale c USING(id_categorie_commerciale) WHERE p.type='produit' AND p.stock=0 AND p.actif=1 AND p.date_suppression IS NULL AND c.date_suppression IS NULL") : null;
-        return ['statuts' => $statuts, 'total' => array_sum($statuts), 'montant' => $montant, 'clients' => $clients, 'produits' => $produits, 'ruptures' => $ruptures, 'global' => $global];
+        return ['statuts' => $statuts, 'total' => array_sum($statuts), 'commandes_du_jour' => $commandesDuJour, 'montant' => $montant, 'clients' => $clients, 'produits' => $produits, 'ruptures' => $ruptures, 'global' => $global];
     }
 }
