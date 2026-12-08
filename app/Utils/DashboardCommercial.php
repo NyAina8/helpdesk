@@ -26,19 +26,29 @@ class DashboardCommercial
         }
         $global = $role !== 'EMPLOYE';
         $scope = $global ? '' : ' AND o.id_createur=' . $acteur;
-        $fin = (new \DateTimeImmutable($periode['fin']))->modify('+1 day')->format('Y-m-d') . ' 00:00:00';
-        $bornes = [$periode['debut'] . ' 00:00:00', $fin];
-        $stmt = $this->db->prepare("SELECT o.statut,COUNT(*) AS total FROM commande o WHERE o.date_suppression IS NULL AND o.date_creation>=? AND o.date_creation<? $scope GROUP BY o.statut");
+        $utc = new DateTimeZone('UTC');
+        $debut = new DateTimeImmutable($periode['debut'], $utc);
+        $fin = (new DateTimeImmutable($periode['fin'], $utc))->modify('+1 day');
+        $bornes = [$debut->format('Y-m-d H:i:s'), $fin->format('Y-m-d H:i:s')];
+        $commandesParJour = [];
+        foreach (new \DatePeriod($debut, new \DateInterval('P1D'), $fin) as $jour) {
+            $commandesParJour[$jour->format('Y-m-d')] = 0;
+        }
+        $stmt = $this->db->prepare("SELECT substr(o.date_creation, 1, 10) AS jour, o.statut, COUNT(*) AS total
+            FROM commande o
+            WHERE o.date_suppression IS NULL AND o.date_creation>=? AND o.date_creation<? $scope
+            GROUP BY jour, o.statut");
         $stmt->execute($bornes);
         $statuts = array_fill_keys(Commandes::STATUTS, 0);
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $s) {
-            $statuts[(string) $s['statut']] = (int) $s['total'];
+            $nombre = (int) $s['total'];
+            $statuts[(string) $s['statut']] += $nombre;
+            $commandesParJour[(string) $s['jour']] += $nombre;
         }
         $madagascar = new DateTimeZone('Indian/Antananarivo');
         $debutJour = ($maintenant ?? new DateTimeImmutable('now', $madagascar))->setTimezone($madagascar)->setTime(0, 0);
         $finJour = $debutJour->modify('+1 day');
         // SQLite enregistre les dates de création en UTC.
-        $utc = new DateTimeZone('UTC');
         $stmt = $this->db->prepare("SELECT COUNT(*) FROM commande o WHERE o.date_suppression IS NULL AND o.date_creation>=? AND o.date_creation<? $scope");
         $stmt->execute([$debutJour->setTimezone($utc)->format('Y-m-d H:i:s'), $finJour->setTimezone($utc)->format('Y-m-d H:i:s')]);
         $commandesDuJour = (int) $stmt->fetchColumn();
@@ -57,6 +67,8 @@ class DashboardCommercial
         $clients = $global ? (int) $this->db->fetchField('SELECT COUNT(*) FROM client WHERE date_suppression IS NULL') : null;
         $produits = $global ? (int) $this->db->fetchField('SELECT COUNT(*) FROM produit p JOIN categorie_commerciale c USING(id_categorie_commerciale) WHERE p.date_suppression IS NULL AND c.date_suppression IS NULL AND p.actif=1') : null;
         $ruptures = $global ? (int) $this->db->fetchField("SELECT COUNT(*) FROM produit p JOIN categorie_commerciale c USING(id_categorie_commerciale) WHERE p.type='produit' AND p.stock=0 AND p.actif=1 AND p.date_suppression IS NULL AND c.date_suppression IS NULL") : null;
-        return ['statuts' => $statuts, 'total' => array_sum($statuts), 'commandes_du_jour' => $commandesDuJour, 'montant' => $montant, 'clients' => $clients, 'produits' => $produits, 'ruptures' => $ruptures, 'global' => $global];
+        return ['statuts' => $statuts, 'total' => array_sum($statuts), 'commandes_par_jour' => $commandesParJour,
+            'commandes_du_jour' => $commandesDuJour, 'montant' => $montant, 'clients' => $clients,
+            'produits' => $produits, 'ruptures' => $ruptures, 'global' => $global];
     }
 }

@@ -40,7 +40,11 @@ class HomeControllerTest extends TestCase
         $profiles = $this->createMock(Profile::class);
         $profiles->method('get')->willReturn(['notifications' => $notifications ? 1 : 0]);
         $commerce = $this->createMock(\App\Utils\DashboardCommercial::class);
-        $commerce->method('indicateurs')->willReturn(['global' => $admin, 'clients' => 0, 'produits' => 0, 'ruptures' => 0, 'montant' => 0, 'total' => 0, 'commandes_du_jour' => $admin ? 0 : 4, 'statuts' => []]);
+        $commerce->method('indicateurs')->willReturn([
+            'global' => $admin, 'clients' => 0, 'produits' => 0, 'ruptures' => 0, 'montant' => 0, 'total' => $admin ? 0 : 2,
+            'commandes_du_jour' => $admin ? 0 : 4, 'statuts' => [],
+            'commandes_par_jour' => $admin ? ['2026-12-01' => 0] : ['2026-12-01' => 2, '2026-12-02' => 0, '2026-12-03' => 0],
+        ]);
         return new HomeController($app, $session, $role, $ticket, $twig, $csrf, $profiles, $commerce);
     }
 
@@ -48,7 +52,7 @@ class HomeControllerTest extends TestCase
     {
         $app = new Engine();
         $ticket = $this->createMock(Ticket::class);
-        $period = ['debut' => '2026-12-01', 'fin' => '2026-12-06'];
+        $period = ['debut' => '2026-12-01', 'fin' => '2026-12-03'];
         $ticket->expects(self::once())->method('dashboard')->with(2, false, $period)->willReturn([
             ['id_statut' => 1, 'statut' => 'Ouvert', 'id_priorite' => 4, 'priorite' => 'Critique', 'niveau' => 4, 'total' => 2],
             ['id_statut' => 3, 'statut' => 'Résolu', 'id_priorite' => 4, 'priorite' => 'Critique', 'niveau' => 4, 'total' => 1],
@@ -58,13 +62,15 @@ class HomeControllerTest extends TestCase
         self::assertStringContainsString('Tableau de bord', $html);
         self::assertStringContainsString('&lt;script&gt;', $html);
         self::assertStringContainsString('2 ticket(s) de priorité', $html);
-        self::assertStringContainsString('tickets?debut=2026-12-01&amp;fin=2026-12-06', $html);
+        self::assertStringContainsString('tickets?debut=2026-12-01&amp;fin=2026-12-03', $html);
         self::assertStringContainsString('attention=1', $html);
         self::assertStringContainsString('statut=3', $html);
         self::assertStringContainsString('Critique : 3', $html);
         self::assertStringContainsString('Source :', $html);
         self::assertStringContainsString('vos tickets uniquement', $html);
         self::assertStringContainsString('<dt>Commandes du jour</dt><dd>4</dd>', $html);
+        self::assertStringContainsString('<polyline points="60,20 280,130 500,130"', $html);
+        self::assertStringContainsString('<time datetime="2026-12-02">2026-12-02</time></th><td>0</td>', $html);
         self::assertStringContainsString('<svg', $html);
         self::assertStringNotContainsString('<style', $html);
         self::assertStringNotContainsString('style=', $html);
@@ -76,12 +82,13 @@ class HomeControllerTest extends TestCase
         $app = new Engine();
         $ticket = $this->createMock(Ticket::class);
         $ticket->method('dashboard')->willReturn([]);
-        $this->controller($app, $ticket, true, [])->index();
+        $this->controller($app, $ticket, true, ['debut' => '2026-12-01', 'fin' => '2026-12-01'])->index();
         $html = $app->response()->getBody();
         self::assertStringContainsString('Aucun ticket créé', $html);
         self::assertStringContainsString('Gérer la corbeille', $html);
         self::assertStringContainsString('<dt>Commandes du jour</dt><dd>0</dd>', $html);
-        self::assertStringNotContainsString('<svg', $html);
+        self::assertStringContainsString('<circle cx="280" cy="130"', $html);
+        self::assertStringNotContainsString('<polyline', $html);
     }
 
     public function testDisabledNotificationsHideAlertAndKeepSettingsAccessible(): void

@@ -455,6 +455,8 @@
   "Produits en rupture": "Out-of-stock products",
   "Commandes par statut": "Orders by status",
   "Commandes du jour": "Today's orders",
+  "Évolution quotidienne des commandes": "Daily order trend",
+  "Détail quotidien des commandes": "Daily order counts",
   "utilisateur(s).": "user(s).",
   "Pagination": "Pagination",
   "Page": "Page"

@@ -61,6 +61,7 @@
 <dt>{{ t('Montant des commandes terminées (ariary)') }}</dt><dd>{{ commerce.montant is null ? t('Montant trop élevé pour cet agrégat. Réduisez la période.') : commerce.montant }}</dd>
 {% if commerce.global %}<dt>{{ t('Clients actifs actuellement') }}</dt><dd><a href="{{ base_url }}clients">{{ commerce.clients }}</a></dd><dt>{{ t('Produits et services actifs actuellement') }}</dt><dd><a href="{{ base_url }}produits">{{ commerce.produits }}</a></dd><dt>{{ t('Produits en rupture') }}</dt><dd>{{ commerce.ruptures }}</dd>{% endif %}</dl>
 <figure><figcaption>{{ t('Commandes par statut') }}</figcaption><ul>{% for statut, nombre in commerce.statuts %}<li><a href="{{ base_url }}commandes?{{ listQuery }}&amp;statut={{ statut }}">{{ t(statut) }} : {{ nombre }}</a>{% if commerce.total > 0 %}<svg width="200" height="16" viewBox="0 0 200 16" aria-hidden="true"><rect width="{{ nombre * 200 / commerce.total }}" height="16" fill="black" /></svg>{% endif %}</li>{% endfor %}</ul></figure>
+{% include 'partials/courbe_commandes.twig' with {serie: commerce.commandes_par_jour} only %}
 </section>
 <section aria-labelledby="actions">
     <h2 id="actions">{{ t('Raccourcis vers les actions') }}</h2>

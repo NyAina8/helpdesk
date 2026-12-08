@@ -184,6 +184,10 @@ def run(serve=False):
                 check('Clients actifs actuellement' in manager.request('/').body, 'Manager sees global KPIs')
                 check('<svg' in manager.body, 'Commercial SVG chart')
                 check('nonce=' in manager.body and 'strict-dynamic' in manager.headers.get('Content-Security-Policy', ''), 'CSP preserved')
+                check(manager.request('/?debut=2000-02-28&fin=2000-03-01').status == 200
+                      and '<polyline points="60,130 280,130 500,130"' in manager.body
+                      and '<time datetime="2000-02-29">2000-02-29</time></th><td>0</td>' in manager.body,
+                      'Selected period shows an SVG line with zero orders and includes February 29')
                 # Associate a new ticket to an employee-visible order; the client is derived.
                 t = employee.request('/tickets/nouveau')
                 values = {key: field(t, key) for key in ('csrf_token', 'submission_token', 'version')}

@@ -214,6 +214,38 @@ final class CommandesTest extends TestCase
         }
     }
 
+    public function testCommercialDashboardDailySeriesMatchesPeriodTotalsAndRoleScope(): void
+    {
+        $this->db->exec("INSERT INTO commande(reference,id_client,id_createur,statut,date_creation,date_suppression) VALUES
+            ('AVANT',1,1,'brouillon','2028-02-27 23:59:59',NULL),
+            ('DEBUT',1,1,'brouillon','2028-02-28 00:00:00',NULL),
+            ('AUTRE',1,3,'confirmee','2028-02-28 10:00:00',NULL),
+            ('ARCHIVEE',1,1,'terminee','2028-03-01 11:00:00','2028-03-02 12:00:00'),
+            ('FIN',1,1,'annulee','2028-03-02 23:59:59',NULL),
+            ('APRES',1,3,'brouillon','2028-03-03 00:00:00',NULL)");
+        $dashboard = new DashboardCommercial($this->db, new Role($this->db));
+        $periode = ['debut' => '2028-02-28', 'fin' => '2028-03-02'];
+        $attendu = ['2028-02-28' => 1, '2028-02-29' => 0, '2028-03-01' => 0, '2028-03-02' => 1];
+
+        $employe = $dashboard->indicateurs(1, $periode);
+        self::assertSame($attendu, $employe['commandes_par_jour']);
+        self::assertSame(2, $employe['total']);
+        self::assertSame(['brouillon' => 1, 'confirmee' => 0, 'terminee' => 0, 'annulee' => 1], $employe['statuts']);
+
+        $attendu['2028-02-28'] = 2;
+        foreach ([2, 3] as $acteur) {
+            $global = $dashboard->indicateurs($acteur, $periode);
+            self::assertSame($attendu, $global['commandes_par_jour']);
+            self::assertSame(3, $global['total']);
+            self::assertSame(array_sum($global['commandes_par_jour']), $global['total']);
+            self::assertSame(['brouillon' => 1, 'confirmee' => 1, 'terminee' => 0, 'annulee' => 1], $global['statuts']);
+        }
+
+        $jourVide = $dashboard->indicateurs(2, ['debut' => '2028-03-01', 'fin' => '2028-03-01']);
+        self::assertSame(['2028-03-01' => 0], $jourVide['commandes_par_jour']);
+        self::assertSame(0, $jourVide['total']);
+    }
+
     public function testOrdersTodayExcludeArchivesAndRespectRoleScope(): void
     {
         $this->db->exec("INSERT INTO commande(reference,id_client,id_createur,statut,date_creation,date_suppression) VALUES
