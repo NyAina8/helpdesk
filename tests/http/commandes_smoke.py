@@ -1,5 +1,6 @@
 """Order workflows, scoped HTTP access and real SQLite writer concurrency."""
 import argparse
+import html
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,7 @@ import subprocess
 import tempfile
 import time
 import urllib.error
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 from helpdesk_smoke import Client, ROOT
 from commerce_smoke import form, field
@@ -20,6 +22,17 @@ def confirm(client, route):
     assert client.request(route).status == 200, (route, client.status, client.body[-600:])
     values = {key: field(client, key) for key in ('csrf_token', 'version')}
     return client.request(route, {**values, 'confirmer': '1'})
+
+
+def link_to(client, label, current):
+    href = re.search(r'<a href="([^"]+)">' + re.escape(label) + r'</a>', client.body)[1]
+    return urljoin(current, html.unescape(href))
+
+
+def order_state(db):
+    return [db.execute(f'SELECT * FROM {table} ORDER BY rowid').fetchall() for table in (
+        'commande', 'commande_soumission', 'ligne_commande', 'produit', 'mouvement_stock', 'journal_commercial',
+    )]
 
 
 def run(serve=False):
@@ -48,7 +61,9 @@ def run(serve=False):
             listener.bind(('127.0.0.1', 0))
             port = listener.getsockname()[1]
         base = f'http://127.0.0.1:{port}'
-        env = dict(os.environ, DB_DRIVER='sqlite', DB_SQLITE_PATH=str(path), APP_DEBUG='false', APP_ENV='production', APP_URL=base, SESSION_SAVE_PATH=str(work / 'sessions'), SESSION_PREFIX='orders_test_')
+        env = dict(os.environ, DB_DRIVER='sqlite', DB_SQLITE_PATH=str(path), APP_DEBUG='false', APP_ENV='production',
+                   APP_URL=base, SESSION_SAVE_PATH=str(work / 'sessions'), SESSION_PREFIX='orders_test_',
+                   TWIG_CACHE_PATH=str(work / 'twig-cache'))
         with (work / 'server.log').open('w') as log:
             server = subprocess.Popen(['php', '-S', f'127.0.0.1:{port}', '-t', 'public', 'public/router.php'], cwd=ROOT, env=env, stdout=log, stderr=log)
             try:
@@ -69,17 +84,43 @@ def run(serve=False):
                 check(employee.request('/journal-commercial').status == 403, 'Employee cannot read global audit')
                 check(manager.request('/journal-commercial').status == 200, 'Manager reads global audit')
                 check(manager.request('/corbeille').status == 403 and manager.request('/utilisateurs').status == 403, 'Manager keeps restricted admin permissions')
-                fields = form(employee, '/commandes/nouveau?client=1&page=1')
+                employee.request('/commandes')
+                new_url = link_to(employee, 'Créer une commande', '/commandes')
+                check(parse_qs(urlsplit(new_url).query) == {'page': ['1']} and employee.request(new_url).status == 200,
+                      'Unfiltered list emits a working creation link with page 1 and no customer filter')
+                fields = form(employee, new_url)
                 check(employee.request('/commandes/nouveau', {**fields, 'id_client': 999}).status == 422, 'Invalid customer refused')
                 check(employee.request('/commandes/nouveau', {**fields, 'id_client': 1, 'csrf_token': 'bad'}).status == 403, 'Order CSRF enforced')
                 data = {**fields, 'id_client': 1, 'id_createur': 2, 'statut': 'terminee'}
-                check(employee.request('/commandes/nouveau?client=1&page=1', data).status == 303, 'Create draft with PRG')
+                before = order_state(db)
+                check(employee.request('/commandes/nouveau?tri=INVALID', data).status == 400 and order_state(db) == before,
+                      'Invalid create filter leaves orders, receipts, lines, stock and audit unchanged')
+                check(employee.request('/commandes/nouveau?archives=1', data).status == 403 and order_state(db) == before,
+                      'Forbidden archive context leaves orders and audit unchanged')
+                check(employee.request('/commandes/nouveau', data).status == 303, 'Create draft without filters with PRG')
                 location = employee.headers['Location']
                 identifier = int(re.search(r'/commandes/(\d+)', location)[1])
                 route = '/commandes/' + str(identifier)
-                check('client=1' in location, 'List context preserved')
+                check(parse_qs(urlsplit(location).query) == {'page': ['1']} and employee.request(location).status == 200,
+                      'Unfiltered creation redirects to a working detail with page 1 and no customer filter')
                 check(db.execute('SELECT id_createur,statut FROM commande WHERE id_commande=?', (identifier,)).fetchone() == (1, 'brouillon'), 'Forged creator and initial status ignored')
-                check(employee.request('/commandes/nouveau', data).status == 303, 'Duplicate creation is idempotent')
+                check(employee.request('/commandes/nouveau?client=1&page=1', data).status == 303, 'Duplicate creation is idempotent')
+                filtered_location = employee.headers['Location']
+                check(parse_qs(urlsplit(filtered_location).query).get('client') == ['1']
+                      and employee.request(filtered_location).status == 200,
+                      'Filtered submission redirects to a working detail and retains the client')
+                employee.request(location)
+                return_url = link_to(employee, 'Retour à la liste', location)
+                check(employee.request(return_url).status == 200, 'Follow the rendered return link')
+                reference = db.execute('SELECT reference FROM commande WHERE id_commande=?', (identifier,)).fetchone()[0]
+                detail_url = link_to(employee, reference, return_url)
+                check(parse_qs(urlsplit(detail_url).query) == {'page': ['1']} and employee.request(detail_url).status == 200,
+                      'Follow the order link rendered by the unfiltered list')
+                edit_url = link_to(employee, 'Modifier la commande', detail_url)
+                edit_fields = form(employee, edit_url)
+                before = order_state(db)
+                check(employee.request(route + '/modifier?page[]=1', {**edit_fields, 'id_client': 2}).status == 400
+                      and order_state(db) == before, 'Invalid edit context leaves orders and audit unchanged')
                 check(db.execute('SELECT COUNT(*) FROM commande_soumission WHERE jeton=?', (fields['jeton'],)).fetchone()[0] == 1, 'One creation receipt')
                 check(other.request(route).status == 403, 'Other employee cannot read order')
                 check(confirm(employee, route + '/confirmer').status == 422, 'Empty order cannot be confirmed')
@@ -93,8 +134,16 @@ def run(serve=False):
                               'id_produit': product, 'quantite': quantity}
                     return client.request(route + '/lignes', fields)
 
+                employee.request(detail_url)
+                line_url = html.unescape(re.search(r'<form method="post" action="([^"]+)"', employee.body)[1])
+                line_fields = {'csrf_token': field(employee, 'csrf_token'), 'version': field(employee, 'version'),
+                               'id_produit': p, 'quantite': 2}
+                before = order_state(db)
+                check(employee.request(route + '/lignes?q[]=bad', line_fields).status == 400 and order_state(db) == before,
+                      'Invalid line filter leaves lines, stock, versions and audit unchanged')
                 check(line(employee, p, '1.5').status == 422, 'Fractional quantity refused')
-                check(line(employee, p, 2).status == 303, 'Add physical line')
+                check(employee.request(line_url, line_fields).status == 303 and employee.request(employee.headers['Location']).status == 200,
+                      'Submit the rendered line action and follow its redirect')
                 check(line(employee, s, 1).status == 303, 'Add service line')
                 check(line(employee, s, 1, version=1).status == 409, 'Stale line form refused')
                 check(db.execute('SELECT stock FROM produit WHERE id_produit=?', (p,)).fetchone()[0] == stock, 'Draft does not reserve stock')
@@ -102,7 +151,16 @@ def run(serve=False):
                 db.execute('UPDATE produit SET prix_ariary=999 WHERE id_produit=?', (p,))
                 db.commit()
                 check(db.execute('SELECT prix_unitaire_ariary FROM ligne_commande WHERE id_commande=? AND id_produit=?', (identifier, p)).fetchone()[0] == price, 'Historical price survives catalogue edit')
-                check(confirm(employee, route + '/confirmer').status == 303, 'Employee confirms own draft')
+                employee.request(route)
+                confirm_url = link_to(employee, 'confirmer', route)
+                check(employee.request(confirm_url).status == 200, 'Follow the rendered transition link')
+                transition_fields = {key: field(employee, key) for key in ('csrf_token', 'version', 'confirmer')}
+                before = order_state(db)
+                check(employee.request(route + '/confirmer?ordre=invalid', transition_fields).status == 400 and order_state(db) == before,
+                      'Invalid transition filter leaves status, stock movements and audit unchanged')
+                check(employee.request(confirm_url, transition_fields).status == 303
+                      and employee.request(employee.headers['Location']).status == 200,
+                      'Employee confirms own draft and follows its redirect')
                 check(db.execute('SELECT stock FROM produit WHERE id_produit=?', (p,)).fetchone()[0] == stock - 2, 'Physical stock debited exactly')
                 check(db.execute('SELECT COUNT(*) FROM mouvement_stock WHERE id_commande=?', (identifier,)).fetchone()[0] == 1, 'Service causes no stock movement')
                 check(confirm(manager, route + '/confirmer').status == 409, 'Double confirmation refused')
@@ -146,6 +204,28 @@ def run(serve=False):
                 manager.request('/profil')
                 check(manager.request('/profil', {'csrf_token': field(manager, 'csrf_token'), 'action': 'profile', 'nom': 'Catalogue', 'prenom': 'Gestionnaire', 'langue': 'en', 'notifications': '1'}).status == 303, 'Switch manager UI language')
                 check('Orders' in manager.request('/commandes').body and '<html lang="en">' in manager.body, 'Order UI translated')
+                db.execute('UPDATE ticket SET id_utilisateur=1 WHERE id_ticket=?', (tid,))
+                db.commit()
+                employee.request('/profil')
+                check(employee.request('/profil', {'csrf_token': field(employee, 'csrf_token'), 'action': 'profile',
+                                                    'nom': 'Test', 'prenom': 'Employé', 'langue': 'en', 'notifications': '1'}).status == 303,
+                      'Ticket owner selects English')
+                ticket_edit = employee.request(f'/tickets/{tid}/modifier')
+                edit_fields = {key: field(ticket_edit, key) for key in ('csrf_token', 'submission_token', 'version')}
+                check(employee.request(f'/tickets/{tid}/modifier', {**values, **edit_fields, 'id_commande': ''}).status == 303
+                      and 'Updated information: customer, order.' in employee.request(f'/tickets/{tid}').body,
+                      'Ticket history displays the changed customer and order in English')
+                db.executemany('INSERT INTO commande(reference,id_client,id_createur) VALUES (?,1,1)',
+                               [(f'PAGINATION-{i}',) for i in range(11)])
+                db.commit()
+                catalogue = '/commandes?q=PAGINATION'
+                admin.request(catalogue)
+                next_url = link_to(admin, 'Suivant', catalogue)
+                check(parse_qs(urlsplit(next_url).query) == {'q': ['PAGINATION'], 'page': ['2']}
+                      and admin.request(next_url).status == 200, 'Follow the rendered next page without a customer filter')
+                prev_url = link_to(admin, 'Précédent', next_url)
+                check(parse_qs(urlsplit(prev_url).query) == {'q': ['PAGINATION'], 'page': ['1']}
+                      and admin.request(prev_url).status == 200, 'Follow the rendered previous page')
                 concurrent(path, db, check)
                 check(not db.execute('PRAGMA foreign_key_check').fetchall(), 'Final foreign keys')
                 check(db.execute('PRAGMA integrity_check').fetchone() == ('ok',), 'Final SQLite integrity')

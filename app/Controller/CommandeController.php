@@ -21,8 +21,7 @@ final class CommandeController
 
     public function index(): void
     {
-        $this->executer(function (): void {
-            $f = $this->filtres();
+        $this->executer(function (array $f): void {
             $resultat = $this->commandes->liste($this->acteur(), $f);
             $f['page'] = $resultat['page'];
             $this->render('liste', ['resultat' => $resultat, 'filtres' => $f, 'contexte' => http_build_query($f)]);
@@ -31,7 +30,7 @@ final class CommandeController
 
     public function detail(string $id): void
     {
-        $this->executer(function () use ($id): void {
+        $this->executer(function (array $f) use ($id): void {
             $acteur = $this->acteur();
             $fiche = $this->commandes->fiche($acteur, $this->identifiant($id));
             $lignes = $this->commandes->lignes($acteur, $this->identifiant($id));
@@ -41,13 +40,13 @@ final class CommandeController
             }
             $this->render('detail', ['fiche' => $fiche, 'lignes' => $lignes, 'montant' => Commandes::total($lignes), 'permissions' => $permissions,
                 'historique' => $this->commandes->historique($acteur, $this->identifiant($id)), 'tickets' => $this->commandes->tickets($acteur, $this->identifiant($id)),
-                'produits' => $this->commandes->produits(), 'contexte' => http_build_query($this->filtres())]);
+                'produits' => $this->commandes->produits(), 'contexte' => http_build_query($f)]);
         });
     }
 
     public function formulaire(?string $id = null): void
     {
-        $this->executer(function () use ($id): void {
+        $this->executer(function (array $f) use ($id): void {
             $acteur = $this->acteur();
             $fiche = $id === null ? ['id_client' => '', 'version' => 0] : $this->commandes->fiche($acteur, $this->identifiant($id));
             if (!Role::permetCommande($this->roles->nom($acteur), $id === null ? 'creer' : 'modifier', (int) ($fiche['id_createur'] ?? 0) === $acteur, (string) ($fiche['statut'] ?? '')) ) {
@@ -71,7 +70,7 @@ final class CommandeController
                         $sauve = $this->identifiant($id);
                     }
                     $this->feedback->success('Commande enregistrée.');
-                    $this->app->redirect($this->url('/' . $sauve), 303);
+                    $this->app->redirect($this->url($f, '/' . $sauve), 303);
                     return;
                 } catch (DomainException $e) {
                     if (!in_array($e->getCode(), [409, 422], true)) {
@@ -81,13 +80,13 @@ final class CommandeController
                     $this->app->response()->status($e->getCode());
                 }
             }
-            $this->render('formulaire', ['fiche' => $fiche, 'jeton' => $jeton, 'erreur' => $erreur, 'edition' => $id !== null, 'contexte' => http_build_query($this->filtres())]);
+            $this->render('formulaire', ['fiche' => $fiche, 'jeton' => $jeton, 'erreur' => $erreur, 'edition' => $id !== null, 'contexte' => http_build_query($f)]);
         });
     }
 
     public function ligne(string $id): void
     {
-        $this->executer(function () use ($id): void {
+        $this->executer(function (array $f) use ($id): void {
             $this->verifierCsrf();
             $quantite = filter_var($this->post('quantite'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 1000000]]);
             if ($quantite === false) {
@@ -102,13 +101,13 @@ final class CommandeController
             }
             $this->commandes->ligne($this->acteur(), $this->identifiant($id), $this->entier($this->post('version')), $ligne === '' ? null : $this->entier($ligne), $this->entier($this->post('id_produit')), $quantite);
             $this->feedback->success('Lignes de commande enregistrées.');
-            $this->app->redirect($this->url('/' . $id), 303);
+            $this->app->redirect($this->url($f, '/' . $id), 303);
         });
     }
 
     public function transition(string $id, string $action): void
     {
-        $this->executer(function () use ($id, $action): void {
+        $this->executer(function (array $f) use ($id, $action): void {
             $fiche = $this->commandes->fiche($this->acteur(), $this->identifiant($id));
             if (!Role::permetCommande($this->roles->nom($this->acteur()), $action, (int) $fiche['id_createur'] === $this->acteur(), (string) $fiche['statut'])) {
                 throw new DomainException('Accès interdit.', 403);
@@ -120,10 +119,10 @@ final class CommandeController
                 }
                 $this->commandes->transition($this->acteur(), $this->identifiant($id), $this->entier($this->post('version')), $action);
                 $this->feedback->success('État de la commande enregistré.');
-                $this->app->redirect($this->url(), 303);
+                $this->app->redirect($this->url($f), 303);
                 return;
             }
-            $this->render('confirmation', ['fiche' => $fiche, 'action' => $action, 'contexte' => http_build_query($this->filtres())]);
+            $this->render('confirmation', ['fiche' => $fiche, 'action' => $action, 'contexte' => http_build_query($f)]);
         });
     }
 
@@ -152,7 +151,7 @@ final class CommandeController
         return (int) filter_var($v, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     }
 
-    /** @return array<string,int|string> */
+    /** @return array<string,int|string|null> */
     private function filtres(): array
     {
         $q = $this->app->request()->query;
@@ -170,11 +169,15 @@ final class CommandeController
             || !in_array($f['ordre'], ['', 'asc', 'desc'], true) || !in_array($f['archives'], ['', '0', '1'], true)) {
             throw new DomainException('Filtres invalides.', 400);
         }
-        foreach (['client', 'page'] as $cle) {
-            if ($f[$cle] !== '' && $this->entier((string) $f[$cle]) === 0) {
-                throw new DomainException('Filtres invalides.', 400);
+        foreach (['client' => null, 'page' => 1] as $cle => $defaut) {
+            if ($f[$cle] === '') {
+                $f[$cle] = $defaut;
+                continue;
             }
             $f[$cle] = $this->entier((string) $f[$cle]);
+            if ($f[$cle] === 0) {
+                throw new DomainException('Filtres invalides.', 400);
+            }
         }
         if ($f['debut'] !== '' || $f['fin'] !== '') {
             try {
@@ -214,9 +217,10 @@ final class CommandeController
         return $jeton;
     }
 
-    private function url(string $suffixe = ''): string
+    /** @param array<string,int|string|null> $filtres */
+    private function url(array $filtres, string $suffixe = ''): string
     {
-        $q = http_build_query($this->filtres());
+        $q = http_build_query($filtres);
         return $this->config->baseUrl() . 'commandes' . $suffixe . ($q === '' ? '' : '?' . $q);
     }
 
@@ -230,10 +234,15 @@ final class CommandeController
         ]));
     }
 
+    /** @param callable(array<string,int|string|null>):void $operation */
     private function executer(callable $operation): void
     {
         try {
-            $operation();
+            $filtres = $this->filtres();
+            if ($this->app->request()->method === 'POST') {
+                $this->commandes->filtres($this->acteur(), $filtres);
+            }
+            $operation($filtres);
         } catch (DomainException $e) {
             $this->app->halt($e->getCode(), $e->getMessage());
         }

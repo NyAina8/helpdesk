@@ -45,4 +45,17 @@ class TranslatorTest extends TestCase
         self::assertStringContainsString('&lt;script&gt;', $html);
         self::assertStringNotContainsString('<script>alert', $html);
     }
+
+    public function testAssociationHistoryTranslatesExistingFieldNames(): void
+    {
+        $translator = new Translator();
+        $historique = 'Informations modifiées : titre, id_client, id_commande.';
+        self::assertSame($historique, $translator->text($historique));
+        $translator->setLanguage('en');
+        self::assertSame('Updated information: title, customer, order.', $translator->text($historique));
+        self::assertSame('Updated information: customer.', $translator->text('Informations modifiées : id_client.'));
+        self::assertSame('Updated information: order.', $translator->text('Informations modifiées : id_commande.'));
+        $texteLibre = 'Informations modifiées : id_client, une remarque libre.';
+        self::assertSame($texteLibre, $translator->text($texteLibre));
+    }
 }

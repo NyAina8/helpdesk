@@ -31,14 +31,14 @@ $translate ??= [$translator, 'text'];
         <input type="hidden" name="token"
                value="<?= htmlspecialchars($token) ?>">
 
-        <label><?= htmlspecialchars($translate('Nouveau mot de passe')) ?></label>
-        <input type="password" name="mot_de_passe"
+        <label for="auth-mot-de-passe"><?= htmlspecialchars($translate('Nouveau mot de passe')) ?></label>
+        <input type="password" name="mot_de_passe" id="auth-mot-de-passe"
                autocomplete="new-password" required>
 
         <br><br>
 
-        <label><?= htmlspecialchars($translate('Confirmer le mot de passe')) ?></label>
-        <input type="password" name="confirmation"
+        <label for="auth-confirmation"><?= htmlspecialchars($translate('Confirmer le mot de passe')) ?></label>
+        <input type="password" name="confirmation" id="auth-confirmation"
                autocomplete="new-password" required>
 
         <br><br>

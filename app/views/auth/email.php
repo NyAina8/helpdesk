@@ -35,8 +35,8 @@ $translate ??= [$translator, 'text'];
         <input type="hidden" name="csrf_token"
        value="<?= htmlspecialchars($csrf_token) ?>">
 
-        <label><?= htmlspecialchars($translate('Adresse e-mail')) ?></label>
-        <input type="email" name="email" required>
+        <label for="auth-email"><?= htmlspecialchars($translate('Adresse e-mail')) ?></label>
+        <input type="email" name="email" id="auth-email" required>
 
         <button type="submit"><?= htmlspecialchars($translate('Envoyer le lien')) ?></button>
 

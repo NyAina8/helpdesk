@@ -34,14 +34,14 @@ $translate ??= [$translator, 'text'];
        value="<?= htmlspecialchars($csrf_token) ?>">
         
 
-        <label><?= htmlspecialchars($translate('Adresse e-mail')) ?></label>
-        <input type="email" name="email"
+        <label for="auth-email"><?= htmlspecialchars($translate('Adresse e-mail')) ?></label>
+        <input type="email" name="email" id="auth-email"
                autocomplete="username" required>
 
         <br><br>
 
-        <label><?= htmlspecialchars($translate('Mot de passe')) ?></label>
-        <input type="password" name="mot_de_passe"
+        <label for="auth-mot-de-passe"><?= htmlspecialchars($translate('Mot de passe')) ?></label>
+        <input type="password" name="mot_de_passe" id="auth-mot-de-passe"
                autocomplete="current-password" required>
 
         <br><br>

@@ -1,4 +1,6 @@
 import argparse
+import hashlib
+from html.parser import HTMLParser
 import http.cookiejar
 import json
 import os
@@ -15,6 +17,26 @@ import urllib.parse
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+class FormLabels(HTMLParser):
+    def __init__(self, markup):
+        super().__init__()
+        self.labels = []
+        self.inputs = {}
+        self.feed(markup)
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == 'label':
+            self.labels.append(attrs.get('for'))
+        elif tag == 'input' and attrs.get('type') != 'hidden':
+            self.inputs[attrs['name']] = attrs.get('id')
+
+    def matches(self, fields):
+        identifiers = list(self.inputs.values())
+        return set(self.inputs) == set(fields) and all(identifiers) and len(set(identifiers)) == len(identifiers) \
+            and all(self.labels.count(identifier) == 1 for identifier in identifiers)
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -184,6 +206,19 @@ def run(serve=False, mailpit_url=None):
                     guest.request(path)
                     nonce = re.search(r"'nonce-([^']+)'", guest.headers['Content-Security-Policy']).group(1)
                     check(f'<script nonce="{nonce}"' in guest.body, 'CSP nonce on public page: ' + path)
+                reset_token = secrets.token_hex(32)
+                db.execute('INSERT INTO reinitialisation_mot_de_passe (id_utilisateur, token, date_expiration) VALUES (?, ?, ?)',
+                           (1, hashlib.sha256(reset_token.encode()).hexdigest(), int(time.time()) + 300))
+                db.commit()
+                for path, fields in (
+                    ('/login', ('email', 'mot_de_passe')),
+                    ('/register', ('nom', 'prenom', 'email', 'mot_de_passe', 'confirmation')),
+                    ('/forgot-password', ('email',)),
+                    ('/verify-email', ('email',)),
+                    ('/reset-password?token=' + reset_token, ('mot_de_passe', 'confirmation')),
+                ):
+                    check(guest.request(path).status == 200 and FormLabels(guest.body).matches(fields),
+                          'Public form connects labels and inputs: ' + path.split('?')[0])
                 check(guest.request('/login', {}, method='PUT').status == 405 and 'GET' in guest.headers['Allow'], '405 with Allow header')
                 check(guest.request('/login', {}).status == 403, 'Missing CSRF rejected')
                 check('Sign in' in guest.request('/login?lang=en').body and '<html lang="en">' in guest.body, 'Guest English UI')

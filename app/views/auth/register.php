@@ -30,31 +30,31 @@ $translate ??= [$translator, 'text'];
          <input type="hidden" name="csrf_token"
        value="<?= htmlspecialchars($csrf_token) ?>">
 
-        <label><?= htmlspecialchars($translate('Nom')) ?></label>
-        <input type="text" name="nom"
+        <label for="auth-nom"><?= htmlspecialchars($translate('Nom')) ?></label>
+        <input type="text" name="nom" id="auth-nom"
                value="<?= htmlspecialchars($nom ?? '') ?>" required>
 
         <br><br>
 
-        <label><?= htmlspecialchars($translate('Prénom')) ?></label>
-        <input type="text" name="prenom"
+        <label for="auth-prenom"><?= htmlspecialchars($translate('Prénom')) ?></label>
+        <input type="text" name="prenom" id="auth-prenom"
                value="<?= htmlspecialchars($prenom ?? '') ?>" required>
 
         <br><br>
 
-        <label><?= htmlspecialchars($translate('Adresse e-mail')) ?></label>
-        <input type="email" name="email"
+        <label for="auth-email"><?= htmlspecialchars($translate('Adresse e-mail')) ?></label>
+        <input type="email" name="email" id="auth-email"
                value="<?= htmlspecialchars($email ?? '') ?>" required>
 
         <br><br>
 
-        <label><?= htmlspecialchars($translate('Mot de passe')) ?></label>
-        <input type="password" name="mot_de_passe" required>
+        <label for="auth-mot-de-passe"><?= htmlspecialchars($translate('Mot de passe')) ?></label>
+        <input type="password" name="mot_de_passe" id="auth-mot-de-passe" required>
 
         <br><br>
 
-        <label><?= htmlspecialchars($translate('Confirmer le mot de passe')) ?></label>
-        <input type="password" name="confirmation" required>
+        <label for="auth-confirmation"><?= htmlspecialchars($translate('Confirmer le mot de passe')) ?></label>
+        <input type="password" name="confirmation" id="auth-confirmation" required>
 
         <br><br>
 

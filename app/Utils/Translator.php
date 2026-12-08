@@ -51,8 +51,13 @@ class Translator extends AbstractExtension
         if (preg_match('/^Statut modifié : (Ouvert|En cours|Résolu) vers (Ouvert|En cours|Résolu)$/u', $message, $matches)) {
             return 'Status changed: ' . $this->text($matches[1]) . ' to ' . $this->text($matches[2]);
         }
-        if (preg_match('/^Informations modifiées : ((?:titre|description|catégorie|priorité)(?:, (?:titre|description|catégorie|priorité))*)\.$/u', $message, $matches)) {
-            return 'Updated information: ' . implode(', ', array_map([$this, 'text'], explode(', ', $matches[1]))) . '.';
+        if (preg_match('/^Informations modifiées : ((?<champ>titre|description|catégorie|priorité|id_client|id_commande)(?:, (?&champ))*)\.$/u', $message, $matches)) {
+            $champs = array_map(fn (string $champ): string => match ($champ) {
+                'id_client' => 'customer',
+                'id_commande' => 'order',
+                default => $this->text($champ),
+            }, explode(', ', $matches[1]));
+            return 'Updated information: ' . implode(', ', $champs) . '.';
         }
         $translated = $this->catalogue->{$message} ?? $message;
         return is_string($translated) ? $translated : $message;
