@@ -1,0 +1,7 @@
+{% extends 'layout.twig' %}
+{% block title %}{{ t('Journal commercial') }}{% endblock %}
+{% block body %}
+<h1>{{ block('title') }}</h1>
+<ol>{% for ligne in lignes %}<li>{{ ligne.date_action }} UTC — {{ t(ligne.entite) }} #{{ ligne.id_entite }} — {{ t(ligne.action) }} — {{ ligne.prenom }} {{ ligne.nom }} — {{ ligne.detail }}</li>{% else %}<li>{{ t('Aucune action.') }}</li>{% endfor %}</ol>
+<nav>{{ page }} {% if page > 1 %}<a href="?page={{ page - 1 }}">{{ t('Précédent') }}</a>{% endif %} {% if suivant %}<a href="?page={{ page + 1 }}">{{ t('Suivant') }}</a>{% endif %}</nav>
+{% endblock %}

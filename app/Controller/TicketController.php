@@ -18,7 +18,8 @@ class TicketController
         private Session $session,
         private Ticket $ticket,
         private Role $role,
-        private Feedback $feedback
+        private Feedback $feedback,
+        private \App\Utils\AssociationsCommerciales $associations
     ) {}
 
     private function get(string $nom, string $defaut = ''): string
@@ -215,6 +216,7 @@ class TicketController
         $this->app->render('tickets/show.php', [
             'ticket' => $ticket,
             'historique' => $historique,
+            'liens_commerciaux' => $this->associations->visibles((int) $user['id'], $ticket),
             'user' => $user,
             'estAdmin' => $estAdmin,
             'peutChangerStatut' => $peutChangerStatut,

@@ -1,0 +1,221 @@
+"""Order workflows, scoped HTTP access and real SQLite writer concurrency."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import socket
+import sqlite3
+import subprocess
+import tempfile
+import time
+import urllib.error
+
+from helpdesk_smoke import Client, ROOT
+from commerce_smoke import form, field
+
+
+def confirm(client, route):
+    assert client.request(route).status == 200, (route, client.status, client.body[-600:])
+    values = {key: field(client, key) for key in ('csrf_token', 'version')}
+    return client.request(route, {**values, 'confirmer': '1'})
+
+
+def run(serve=False):
+    checks = []
+
+    def check(condition, label):
+        assert condition, label
+        checks.append(label)
+        print('OK', label, flush=True)
+
+    with tempfile.TemporaryDirectory(prefix='helpdesk-commandes-') as directory:
+        work = Path(directory)
+        path = work / 'orders.sqlite'
+        seeded = subprocess.check_output(['php', 'tools/demo_commandes.php', '--nouvelle-base', str(path)], cwd=ROOT, text=True)
+        password = re.search(r'commun : (\w+)', seeded)[1]
+        db = sqlite3.connect(path)
+        check(db.execute('SELECT COUNT(DISTINCT statut) FROM commande').fetchone()[0] == 4, 'Demo covers four statuses')
+        check(not db.execute('PRAGMA foreign_key_check').fetchall(), 'Demo foreign keys')
+        snapshot = db.execute('SELECT * FROM commande').fetchall()
+        refused = subprocess.check_output(['php', 'tools/demo_commandes.php', '--nouvelle-base', str(path)], cwd=ROOT, text=True)
+        check('Refus' in refused and snapshot == db.execute('SELECT * FROM commande').fetchall(), 'Demo refuses an existing database unchanged')
+        hashed = subprocess.check_output(['php', '-r', 'echo password_hash($argv[1],PASSWORD_DEFAULT);', password], cwd=ROOT, text=True)
+        db.execute("INSERT INTO utilisateur(nom,prenom,email,mot_de_passe,email_verifie,id_role) SELECT 'Autre','Employé','other@example.test',?,1,id_role FROM role WHERE libelle='EMPLOYE'", (hashed,))
+        db.commit()
+        with socket.socket() as listener:
+            listener.bind(('127.0.0.1', 0))
+            port = listener.getsockname()[1]
+        base = f'http://127.0.0.1:{port}'
+        env = dict(os.environ, DB_DRIVER='sqlite', DB_SQLITE_PATH=str(path), APP_DEBUG='false', APP_ENV='production', APP_URL=base, SESSION_SAVE_PATH=str(work / 'sessions'), SESSION_PREFIX='orders_test_')
+        with (work / 'server.log').open('w') as log:
+            server = subprocess.Popen(['php', '-S', f'127.0.0.1:{port}', '-t', 'public', 'public/router.php'], cwd=ROOT, env=env, stdout=log, stderr=log)
+            try:
+                guest = Client(base)
+                for _ in range(80):
+                    try:
+                        if guest.request('/login').status == 200:
+                            break
+                    except urllib.error.URLError:
+                        time.sleep(.05)
+                check(guest.request('/commandes').status == 303, 'Visitor cannot list orders')
+                employee = Client(base).login('jean@example.com', password)
+                other = Client(base).login('other@example.test', password)
+                manager = Client(base).login('gestionnaire@example.test', password)
+                admin = Client(base).login('admin@example.com', password)
+                for c in (employee, other, manager, admin):
+                    check(c.request('/commandes').status == 200, 'Authenticated order list')
+                check(employee.request('/journal-commercial').status == 403, 'Employee cannot read global audit')
+                check(manager.request('/journal-commercial').status == 200, 'Manager reads global audit')
+                check(manager.request('/corbeille').status == 403 and manager.request('/utilisateurs').status == 403, 'Manager keeps restricted admin permissions')
+                fields = form(employee, '/commandes/nouveau?client=1&page=1')
+                check(employee.request('/commandes/nouveau', {**fields, 'id_client': 999}).status == 422, 'Invalid customer refused')
+                check(employee.request('/commandes/nouveau', {**fields, 'id_client': 1, 'csrf_token': 'bad'}).status == 403, 'Order CSRF enforced')
+                data = {**fields, 'id_client': 1, 'id_createur': 2, 'statut': 'terminee'}
+                check(employee.request('/commandes/nouveau?client=1&page=1', data).status == 303, 'Create draft with PRG')
+                location = employee.headers['Location']
+                identifier = int(re.search(r'/commandes/(\d+)', location)[1])
+                route = '/commandes/' + str(identifier)
+                check('client=1' in location, 'List context preserved')
+                check(db.execute('SELECT id_createur,statut FROM commande WHERE id_commande=?', (identifier,)).fetchone() == (1, 'brouillon'), 'Forged creator and initial status ignored')
+                check(employee.request('/commandes/nouveau', data).status == 303, 'Duplicate creation is idempotent')
+                check(db.execute('SELECT COUNT(*) FROM commande_soumission WHERE jeton=?', (fields['jeton'],)).fetchone()[0] == 1, 'One creation receipt')
+                check(other.request(route).status == 403, 'Other employee cannot read order')
+                check(confirm(employee, route + '/confirmer').status == 422, 'Empty order cannot be confirmed')
+                p = db.execute("SELECT id_produit FROM produit WHERE reference='P-CLAVIER'").fetchone()[0]
+                s = db.execute("SELECT id_produit FROM produit WHERE reference='S-DIAG'").fetchone()[0]
+                stock = db.execute('SELECT stock FROM produit WHERE id_produit=?', (p,)).fetchone()[0]
+
+                def line(client, product, quantity, version=None):
+                    client.request(route)
+                    fields = {'csrf_token': field(client, 'csrf_token'), 'version': field(client, 'version') if version is None else version,
+                              'id_produit': product, 'quantite': quantity}
+                    return client.request(route + '/lignes', fields)
+
+                check(line(employee, p, '1.5').status == 422, 'Fractional quantity refused')
+                check(line(employee, p, 2).status == 303, 'Add physical line')
+                check(line(employee, s, 1).status == 303, 'Add service line')
+                check(line(employee, s, 1, version=1).status == 409, 'Stale line form refused')
+                check(db.execute('SELECT stock FROM produit WHERE id_produit=?', (p,)).fetchone()[0] == stock, 'Draft does not reserve stock')
+                price = db.execute('SELECT prix_unitaire_ariary FROM ligne_commande WHERE id_commande=? AND id_produit=?', (identifier, p)).fetchone()[0]
+                db.execute('UPDATE produit SET prix_ariary=999 WHERE id_produit=?', (p,))
+                db.commit()
+                check(db.execute('SELECT prix_unitaire_ariary FROM ligne_commande WHERE id_commande=? AND id_produit=?', (identifier, p)).fetchone()[0] == price, 'Historical price survives catalogue edit')
+                check(confirm(employee, route + '/confirmer').status == 303, 'Employee confirms own draft')
+                check(db.execute('SELECT stock FROM produit WHERE id_produit=?', (p,)).fetchone()[0] == stock - 2, 'Physical stock debited exactly')
+                check(db.execute('SELECT COUNT(*) FROM mouvement_stock WHERE id_commande=?', (identifier,)).fetchone()[0] == 1, 'Service causes no stock movement')
+                check(confirm(manager, route + '/confirmer').status == 409, 'Double confirmation refused')
+                check(employee.request(route + '/annuler').status == 403, 'Employee cannot cancel confirmed order')
+                db.execute("UPDATE produit SET type='service',stock=NULL WHERE id_produit=?", (p,))
+                db.commit()
+                check(confirm(manager, route + '/annuler').status == 303, 'Manager cancels after catalogue type change')
+                check(db.execute('SELECT stock_restitue FROM produit WHERE id_produit=?', (p,)).fetchone()[0] == 2, 'Historical debit returned into deferred stock')
+                check(confirm(manager, route + '/annuler').status == 409, 'Double restitution refused')
+                check(confirm(manager, route + '/archiver').status == 303, 'Completed or cancelled orders archived')
+                check(employee.request(route).status == 403, 'Archive hidden from employee')
+                check(manager.request('/commandes?archives=1').status == 200 and manager.request(route).status == 200, 'Manager can inspect archive')
+                check(confirm(manager, route + '/restaurer').status == 303, 'Restore retains order history')
+                check(db.execute('SELECT COUNT(*) FROM mouvement_stock WHERE id_commande=?', (identifier,)).fetchone()[0] == 2, 'Archive and restoration do not affect stock')
+                for suffix in ('?statut=bogus', '?q[]=bad', '?page=-1', '?debut=2026-02-30', '?tri=reference%3BDROP%20TABLE%20commande'):
+                    check(manager.request('/commandes' + suffix).status == 400, 'GET validation ' + suffix)
+                check(manager.request('/commandes/999999').status == 404, 'Unknown order 404')
+                check(manager.request('/commandes?statut=annulee&client=1&tri=montant&ordre=asc').status == 200, 'Combined filters and amount sort')
+                check('Activité commerciale' in employee.request('/').body and 'Vos commandes uniquement' in employee.body, 'Employee commercial dashboard scope')
+                check('Clients actifs actuellement' in manager.request('/').body, 'Manager sees global KPIs')
+                check('<svg' in manager.body, 'Commercial SVG chart')
+                check('nonce=' in manager.body and 'strict-dynamic' in manager.headers.get('Content-Security-Policy', ''), 'CSP preserved')
+                # Associate a new ticket to an employee-visible order; the client is derived.
+                t = employee.request('/tickets/nouveau')
+                values = {key: field(t, key) for key in ('csrf_token', 'submission_token', 'version')}
+                values.update(titre='Commande HTTP liée', description='Description HTTP commerciale.', id_categorie=1, id_priorite=2, id_client='', id_commande=identifier)
+                check(employee.request('/tickets/nouveau', values).status == 303, 'Create linked ticket without JavaScript')
+                ticket_url = employee.headers['Location']
+                check(db.execute('SELECT id_client,id_commande FROM ticket WHERE titre=?', ('Commande HTTP liée',)).fetchone() == (1, identifier), 'Ticket client deduced on server')
+                check(route in employee.request(ticket_url).body, 'Ticket detail links authorized order')
+                other.request('/tickets/nouveau')
+                forbidden = {key: field(other, key) for key in ('csrf_token', 'submission_token', 'version')}
+                check(other.request('/tickets/nouveau', {**values, **forbidden}).status == 422, 'Ticket cannot link another employee order')
+                # Change an existing ticket owner in the disposable DB to verify indirect disclosure.
+                tid = db.execute("SELECT id_ticket FROM ticket WHERE titre='Commande HTTP liée'").fetchone()[0]
+                oid = db.execute("SELECT id_utilisateur FROM utilisateur WHERE email='other@example.test'").fetchone()[0]
+                db.execute('UPDATE ticket SET id_utilisateur=? WHERE id_ticket=?', (oid, tid))
+                db.commit()
+                check(route not in other.request('/tickets/' + str(tid)).body, 'Ticket does not disclose an inaccessible order')
+                # English is persistent and user content is not translated.
+                manager.request('/profil')
+                check(manager.request('/profil', {'csrf_token': field(manager, 'csrf_token'), 'action': 'profile', 'nom': 'Catalogue', 'prenom': 'Gestionnaire', 'langue': 'en', 'notifications': '1'}).status == 303, 'Switch manager UI language')
+                check('Orders' in manager.request('/commandes').body and '<html lang="en">' in manager.body, 'Order UI translated')
+                concurrent(path, db, check)
+                check(not db.execute('PRAGMA foreign_key_check').fetchall(), 'Final foreign keys')
+                check(db.execute('PRAGMA integrity_check').fetchone() == ('ok',), 'Final SQLite integrity')
+                check('Fatal error' not in (work / 'server.log').read_text(), 'No PHP fatal errors')
+                print(json.dumps({'checks': len(checks), 'passed': checks}, ensure_ascii=False, indent=2))
+                if serve:
+                    session = {'base': base, 'password': password, 'work': str(work)}
+                    session_path = Path(tempfile.gettempdir()) / 'helpdesk-orders-session.json'
+                    session_path.write_text(json.dumps(session))
+                    print('Browser session ready:', session_path, flush=True)
+                    try:
+                        while True:
+                            time.sleep(1)
+                    finally:
+                        session_path.unlink(missing_ok=True)
+            finally:
+                server.terminate()
+                server.wait(timeout=5)
+                db.close()
+
+
+def concurrent(path, db, check):
+    # Direct PHP writers use the same service as HTTP, through separate connections.
+    code = r'''
+require 'vendor/autoload.php';
+$db=App\Utils\DatabaseFactory::create(new App\Utils\Config(['database'=>['driver'=>'sqlite','file_path'=>$argv[1]]]));
+$c=new App\Utils\Commandes($db,new App\Model\Role($db),new App\Utils\TransactionSqlite($db));
+try {$c->transition(3,(int)$argv[2],(int)$argv[3],$argv[4]); echo 'ok';}
+catch (DomainException $e) {echo $e->getCode();}
+'''
+    p = db.execute("SELECT id_produit FROM produit WHERE reference='P-SSD-512'").fetchone()[0]
+    db.execute('UPDATE produit SET stock=1 WHERE id_produit=?', (p,))
+    ids = []
+    for n in range(2):
+        cursor = db.execute("INSERT INTO commande(reference,id_client,id_createur) VALUES (?,1,1)", ('CONCURRENT-' + secrets.token_hex(8),))
+        ids.append(cursor.lastrowid)
+        db.execute('INSERT INTO ligne_commande(id_commande,id_produit,quantite,prix_unitaire_ariary) VALUES (?,?,1,1)', (cursor.lastrowid, p))
+    db.commit()
+
+    def race(commands):
+        workers = [subprocess.Popen(['php', '-r', code, str(path), str(i), str(v), action], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for i, v, action in commands]
+        try:
+            results = [w.communicate(timeout=10)[0] for w in workers]
+            assert all(w.returncode == 0 for w in workers), results
+            return sorted(results)
+        finally:
+            for w in workers:
+                if w.poll() is None:
+                    w.terminate()
+                    w.wait(timeout=5)
+
+    check(race([(i, 1, 'confirmer') for i in ids]) == ['409', 'ok'], 'Concurrent orders compete for one unit atomically')
+    confirmed = db.execute("SELECT id_commande,version FROM commande WHERE id_commande IN (?,?) AND statut='confirmee'", ids).fetchone()
+    check(db.execute('SELECT stock FROM produit WHERE id_produit=?', (p,)).fetchone()[0] == 0, 'Concurrent stock never negative')
+    i, v = confirmed
+    check(race([(i, v, 'annuler'), (i, v, 'annuler')]) == ['409', 'ok'], 'Concurrent cancellations return stock once')
+    check(db.execute('SELECT stock FROM produit WHERE id_produit=?', (p,)).fetchone()[0] == 1, 'One restitution after race')
+    remaining = next(x for x in ids if x != i)
+    db.execute('BEGIN IMMEDIATE')
+    try:
+        result = subprocess.run(['php', '-r', code, str(path), str(remaining), '1', 'confirmer'], cwd=ROOT, capture_output=True, text=True, timeout=8, check=True)
+        check(result.stdout == '503', 'SQLite lock retries are bounded')
+    finally:
+        db.rollback()
+    check(race([(remaining, 1, 'confirmer'), (remaining, 1, 'confirmer')]) == ['409', 'ok'], 'Concurrent duplicate confirmations debit once')
+    check(db.execute("SELECT COUNT(*) FROM mouvement_stock WHERE id_commande=? AND sens='debit'", (remaining,)).fetchone()[0] == 1, 'One debit for concurrent duplicate confirmation')
+
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--serve', action='store_true')
+    run(parser.parse_args().serve)

@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit;
+
+use App\Command\MigrateCommand;
+use App\Utils\Config;
+use App\Utils\DatabaseFactory;
+use PHPUnit\Framework\TestCase;
+use PDO;
+
+final class CommandesMigrationTest extends TestCase
+{
+    public function testMigrationPreservesExistingJournalAndAllCommercialRows(): void
+    {
+        $db = DatabaseFactory::create(new Config(['database' => ['driver' => 'sqlite', 'file_path' => ':memory:']]));
+        $racine = dirname(__DIR__, 2);
+        $fichiers = MigrateCommand::listMigrationFiles($racine . '/migrations', 'sqlite');
+        $dernier = array_pop($fichiers);
+        foreach ($fichiers as $fichier) {
+            $db->exec((string) file_get_contents($fichier));
+        }
+        $db->exec((string) file_get_contents($racine . '/database/seed_test.sql'));
+        $db->exec((string) file_get_contents($racine . '/database/seed_commerce_demo.sql'));
+        $db->exec("INSERT INTO journal_commercial(id_auteur,entite,id_entite,action,detail) VALUES (1,'client',1,'creation','historique')");
+        $tables = ['client', 'produit', 'categorie_commerciale', 'journal_commercial', 'utilisateur', 'ticket'];
+        $avant = [];
+        foreach ($tables as $table) {
+            $stmt = $db->prepare("SELECT * FROM $table ORDER BY 1");
+            $stmt->execute();
+            $avant[$table] = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        }
+        self::assertIsString($dernier);
+        $db->exec((string) file_get_contents($dernier));
+        foreach ($avant as $table => $lignes) {
+            if ($lignes === []) {
+                continue;
+            }
+            $colonnes = implode(',', array_keys($lignes[0]));
+            $stmt = $db->prepare("SELECT $colonnes FROM $table ORDER BY 1");
+            $stmt->execute();
+            self::assertSame($lignes, $stmt->fetchAll(PDO::FETCH_ASSOC), $table);
+        }
+        self::assertSame(1, (int) $db->fetchField('SELECT COUNT(*) FROM journal_commercial_partie1'));
+        $integrite = $db->prepare('PRAGMA integrity_check');
+        $integrite->execute();
+        self::assertSame('ok', $integrite->fetchColumn());
+        self::assertSame([], $db->fetchAll('PRAGMA foreign_key_check'));
+        $db->exec("INSERT INTO journal_commercial(id_auteur,entite,id_entite,action) VALUES (1,'commande',1,'confirmation')");
+        self::assertSame(2, (int) $db->fetchField('SELECT COUNT(*) FROM journal_commercial'));
+    }
+}

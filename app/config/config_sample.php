@@ -19,6 +19,9 @@ return [
         'file_path' => 'database/helpdesk.sqlite',
         'charset' => 'utf8mb4',
     ],
+    'views' => [
+        'cache_path' => null,
+    ],
     'session' => [
         'prefix' => 'flight_sess_',
         

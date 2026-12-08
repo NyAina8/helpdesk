@@ -148,6 +148,7 @@ $app->registerContainerHandler(function ($class, $params) use ($container) {
 | `DB_USERNAME` | `database.user` |
 | `DB_PASSWORD` | `database.password` |
 | `DB_SQLITE_PATH` | `database.file_path` |
+| `TWIG_CACHE_PATH` | `views.cache_path` |
 | `SESSION_SAVE_PATH` | `session.save_path` |
 | `SESSION_PREFIX` | `session.prefix` |
 

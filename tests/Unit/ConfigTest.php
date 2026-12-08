@@ -106,4 +106,9 @@ class ConfigTest extends TestCase
             putenv($previous === false ? 'DB_SQLITE_PATH' : 'DB_SQLITE_PATH=' . $previous);
         }
     }
+    public function testViewCacheEnvironmentOverrideIsMapped(): void
+    {
+        $config = new Config(Config::mergeEnv(['views' => ['cache_path' => null]], ['TWIG_CACHE_PATH' => '/tmp/helpdesk-isolated-cache']));
+        self::assertSame('/tmp/helpdesk-isolated-cache', $config->get('views.cache_path'));
+    }
 }

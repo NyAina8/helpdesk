@@ -12,7 +12,7 @@
         <dt>{{ t('E-mail') }}</dt><dd>{{ fiche.email|default('—') }}</dd>
         <dt>{{ t('Téléphone') }}</dt><dd>{{ fiche.telephone }}</dd>
         <dt>{{ t('Adresse') }}</dt><dd>{{ fiche.adresse|default('—')|nl2br }}</dd>
-        {% if commandes > 0 %}<dt>{{ t('Commandes liées') }}</dt><dd>{{ commandes }}</dd>{% endif %}
+        {% if commandes > 0 %}<dt>{{ t('Commandes liées') }}</dt><dd><a href="{{ base_url }}commandes?client={{ fiche.id_client }}">{{ commandes }}</a></dd>{% endif %}
     {% else %}
         <dt>{{ t('Description') }}</dt><dd>{{ fiche.description|default('—')|nl2br }}</dd>
     {% endif %}
@@ -22,6 +22,7 @@
         <dt>{{ t('Type') }}</dt><dd>{{ t(fiche.type) }}</dd>
         <dt>{{ t('Prix en ariary') }}</dt><dd>{{ fiche.prix_ariary }} Ar</dd>
         {% if fiche.type == 'produit' %}<dt>{{ t('Stock') }}</dt><dd>{{ fiche.stock }}</dd>{% endif %}
+        {% if fiche.stock_restitue|default(0) > 0 %}<dt>{{ t('Stock restitué différé') }}</dt><dd>{{ fiche.stock_restitue }}</dd>{% endif %}
         <dt>{{ t('Disponibilité') }}</dt><dd>{{ t(fiche.actif and (fiche.type == 'service' or fiche.stock > 0) ? 'Disponible' : 'Indisponible') }}</dd>
         <dt>{{ t('État') }}</dt><dd>{{ t(fiche.actif ? 'Actif' : 'Inactif') }}</dd>
     {% endif %}
@@ -41,6 +42,9 @@
     {% endif %}
     <li><a href="{{ liste_url }}">{{ t('Retour à la liste') }}</a></li>
 </ul>
+{% if entite == 'client' %}
+<h2>{{ t('Tickets associés') }}</h2><ul>{% for ticket in tickets %}<li><a href="{{ base_url }}tickets/{{ ticket.id_ticket }}">{{ ticket.titre }}</a></li>{% else %}<li>{{ t('Aucun ticket associé.') }}</li>{% endfor %}</ul>
+{% endif %}
 {% if historique %}
 <h2>{{ t('Journal de la fiche') }}</h2>
 <ol>

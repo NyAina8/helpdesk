@@ -131,7 +131,7 @@ def run(serve=False, mailpit_url=None):
     with tempfile.TemporaryDirectory(prefix='helpdesk-http-') as directory:
         work = Path(directory)
         env = os.environ.copy()
-        env.update(DB_DRIVER='sqlite', DB_SQLITE_PATH=str(work / 'helpdesk.sqlite'), APP_DEBUG='false', SESSION_SAVE_PATH=str(work / 'sessions'), SESSION_PREFIX='mission_')
+        env.update(DB_DRIVER='sqlite', DB_SQLITE_PATH=str(work / 'helpdesk.sqlite'), APP_DEBUG='false', SESSION_SAVE_PATH=str(work / 'sessions'), SESSION_PREFIX='mission_', TWIG_CACHE_PATH=str(work / 'twig-cache'))
         db = sqlite3.connect(work / 'helpdesk.sqlite')
         db.executescript((ROOT / 'database/schema.sql').read_text())
         db.executescript((ROOT / 'database/seed.sql').read_text())
@@ -262,6 +262,21 @@ def run(serve=False, mailpit_url=None):
                 check(not db.execute('PRAGMA foreign_key_check').fetchall(), 'Foreign keys valid after complete workflow')
                 for path in ['/', '/tickets', '/profil', '/notifications', '/corbeille', '/journal-suppressions', '/utilisateurs']:
                     check(admin.request(path).status == 200, 'Admin navigation: ' + path)
+                for account in range(100, 125):
+                    db.execute('INSERT INTO utilisateur (id_utilisateur, nom, prenom, email, mot_de_passe, email_verifie, id_role) VALUES (?, ?, ?, ?, ?, 1, 2)',
+                               (account, f'ZZUser{account}', 'Pagination', f'pagination{account}@example.test', hashed))
+                db.commit()
+                admin.request('/utilisateurs')
+                check(len(re.findall(r'/utilisateurs/\d+/role\?page=1', admin.body)) == 20, 'User list is limited to 20 rows')
+                check('/utilisateurs?page=2' in admin.body, 'User list offers a next page')
+                admin.request('/utilisateurs?page=2')
+                accounts = re.findall(r'/utilisateurs/(\d+)/role\?page=2', admin.body)
+                check(len(accounts) == 8 and '/utilisateurs?page=1' in admin.body, 'User second page has eight remaining accounts and a previous link')
+                role_route = '/utilisateurs/' + accounts[0] + '/role?page=2'
+                check(admin.request(role_route).status == 200 and '/utilisateurs?page=2' in admin.body and role_route in admin.body, 'Role form and cancel retain user pagination')
+                role_data = {'csrf_token': admin.field('csrf_token'), 'ancien': 'EMPLOYE', 'role': 'GESTIONNAIRE', 'confirmer': '1'}
+                check(admin.request(role_route, role_data).status == 303 and admin.headers['Location'].endswith('/utilisateurs?page=2'), 'Role save returns to the selected user page')
+                check(admin.request('/utilisateurs?page=99999999999999999999').status == 200 and 'Page 2 / 2' in admin.body, 'Excessive user page is clamped')
                 create_code = "require $argv[1] . '/vendor/autoload.php'; $db = App\\Utils\\DatabaseFactory::create(new App\\Utils\\Config(['database' => ['driver' => 'sqlite', 'file_path' => $argv[2]]])); echo (new App\\Utils\\TicketEditor($db))->save(2, null, 'Concurrent ticket', 'Concurrent description.', 1, 2, $argv[3], '');"
                 token = secrets.token_hex(32)
                 command = ['php', '-r', create_code, str(ROOT), str(work / 'helpdesk.sqlite'), token]
@@ -281,6 +296,7 @@ def run(serve=False, mailpit_url=None):
                 check(recovered.returncode == 0 and db.execute('SELECT COUNT(*) FROM ticket').fetchone()[0] == count_before + 2, 'A new submission succeeds after releasing the SQLite lock')
                 if mailpit_url:
                     mailpit_auth(base, mailpit_url, check)
+                check((work / 'twig-cache').is_dir(), 'HTTP server uses an isolated Twig cache')
                 check('PHP Fatal' not in (work / 'server.log').read_text(), 'No fatal PHP errors in server log')
                 print(json.dumps({'checks': len(checks), 'passed': checks}, ensure_ascii=False, indent=2), flush=True)
                 if serve:

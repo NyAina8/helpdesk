@@ -89,6 +89,7 @@ class TicketTrash
                 $statement = $this->db->prepare('DELETE FROM ticket_corbeille WHERE id_ticket = ?');
                 $statement->execute([$id]);
                 if ($action === 'purge') {
+                    $this->db->prepare('UPDATE ticket_soumission SET disponible=0 WHERE id_ticket=?')->execute([$id]);
                     // Only these known child records are removed; other dependencies block deletion.
                     $statement = $this->db->prepare('DELETE FROM historique_ticket WHERE id_ticket = ?');
                     $statement->execute([$id]);
@@ -104,7 +105,11 @@ class TicketTrash
             $statement->execute([$id, $ticket['titre'], $actor, trim($user['prenom'] . ' ' . $user['nom']), $action]);
             $this->db->exec('COMMIT');
         } catch (\Throwable $error) {
-            $this->db->exec('ROLLBACK');
+            try {
+                $this->db->exec('ROLLBACK');
+            } catch (\Throwable $rollback) {
+                error_log('Rollback SQLite : ' . $rollback->getMessage());
+            }
             throw $error;
         }
     }

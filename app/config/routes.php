@@ -99,7 +99,19 @@ $router->group('', function (Router $router) {
 
         $router->post('/logout', [AuthController::class, 'logout']);
 
+        $commandes = \App\Controller\CommandeController::class;
+        $router->get('/commandes', [$commandes, 'index']);
+        $router->get('/commandes/nouveau', [$commandes, 'formulaire']);
+        $router->post('/commandes/nouveau', [$commandes, 'formulaire']);
+        $router->get('/commandes/@id:[0-9]+', [$commandes, 'detail']);
+        $router->get('/commandes/@id:[0-9]+/modifier', [$commandes, 'formulaire']);
+        $router->post('/commandes/@id:[0-9]+/modifier', [$commandes, 'formulaire']);
+        $router->post('/commandes/@id:[0-9]+/lignes', [$commandes, 'ligne']);
+        $router->get('/commandes/@id:[0-9]+/@action:confirmer|annuler|terminer|archiver|restaurer', [$commandes, 'transition']);
+        $router->post('/commandes/@id:[0-9]+/@action:confirmer|annuler|terminer|archiver|restaurer', [$commandes, 'transition']);
+
         $commerce = \App\Controller\CommerceController::class;
+        $router->get('/journal-commercial', [$commerce, 'journal']);
         $module = '/@module:clients|categories-commerciales|produits';
         $fiche = $module . '/@id:[0-9]+';
         $router->get($module, [$commerce, 'index']);

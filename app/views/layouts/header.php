@@ -22,6 +22,7 @@ $translate ??= [$translator, 'text'];
 
         <nav>
             <a href="/"><?= htmlspecialchars($translate('Tableau de bord')) ?></a> |
+            <a href="/commandes"><?= htmlspecialchars($translate('Commandes')) ?></a> |
             <a href="/clients"><?= htmlspecialchars($translate('Clients')) ?></a> |
             <a href="/categories-commerciales"><?= htmlspecialchars($translate('Catégories commerciales')) ?></a> |
             <a href="/produits"><?= htmlspecialchars($translate('Produits et services')) ?></a> |
@@ -33,6 +34,9 @@ $translate ??= [$translator, 'text'];
 
             | <a href="/tickets/nouveau"><?= htmlspecialchars($translate('Créer un ticket')) ?></a>
             | <a href="/notifications"><?= htmlspecialchars($translate('Notifications')) ?> (<?= (int) ($unread_notifications ?? 0) ?>)</a>
+            <?php if ($estAdmin || ($role_courant ?? '') === 'GESTIONNAIRE'): ?>
+                | <a href="/journal-commercial"><?= htmlspecialchars($translate('Journal commercial')) ?></a>
+            <?php endif; ?>
             <?php if ($estAdmin): ?>
                 | <a href="/utilisateurs"><?= htmlspecialchars($translate('Utilisateurs')) ?></a>
                 | <a href="/corbeille"><?= htmlspecialchars($translate('Corbeille')) ?></a>

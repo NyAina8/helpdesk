@@ -3,7 +3,7 @@
 {% block body %}
 <h1>{{ t('Modifier le rôle') }}</h1>
 <p>{{ compte.prenom }} {{ compte.nom }} ({{ compte.email }})</p>
-<form method="post" action="{{ base_url }}utilisateurs/{{ id }}/role">
+<form method="post" action="{{ base_url }}utilisateurs/{{ id }}/role{{ retour_query|default('') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="ancien" value="{{ compte.role }}">
     <p><label for="role">{{ t('Rôle') }}</label>
@@ -14,6 +14,6 @@
     </select></p>
     <p><label><input type="checkbox" name="confirmer" value="1" required> {{ t('Je confirme le changement de rôle.') }}</label></p>
     <button type="submit">{{ t('Enregistrer') }}</button>
-    <a href="{{ base_url }}utilisateurs">{{ t('Annuler') }}</a>
+    <a href="{{ base_url }}utilisateurs{{ retour_query|default('') }}">{{ t('Annuler') }}</a>
 </form>
 {% endblock %}

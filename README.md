@@ -2,7 +2,7 @@
 
 HelpDesk associe l’assistance informatique à la gestion commerciale d’une entreprise de maintenance. La première partie commerciale couvre les clients, les catégories du catalogue et les produits ou services. Les tickets, les comptes, les notifications et la corbeille restent disponibles. L’interface utilise du HTML simple.
 
-Les commandes et leurs lignes ont un schéma SQLite. Les écrans et workflows, le tableau de bord commercial et l’association des tickets aux commandes sont réservés à la partie 2. Voir le [modèle de données](MODELE_DONNEES.md) et la [passation technique](PARTIE_2_BINOME.md).
+Les commandes disposent de listes filtrées, de brouillons versionnés, de lignes aux prix historiques, de confirmations transactionnelles, d’annulations avec restitution et d’archives restaurables. Les tickets peuvent être associés à un client et à une commande. Le tableau de bord conserve les indicateurs HelpDesk et ajoute les indicateurs commerciaux. Voir le [modèle de données](MODELE_DONNEES.md) et la [passation technique](PARTIE_2_BINOME.md).
 
 ## Les dix besoins fondamentaux
 
@@ -37,6 +37,14 @@ Le **visiteur** peut s’inscrire, se connecter, vérifier son adresse ou demand
 | Modifier le statut d’un ticket | Non | Oui | Oui |
 | Corbeille, restauration, purge et journal des tickets | Non | Non | Oui |
 | Consulter les comptes et attribuer des rôles | Non | Non | Oui |
+| Créer des commandes | Oui, pour lui-même | Oui | Oui |
+| Consulter les commandes | Les siennes, hors archives | Toutes, archives comprises | Toutes, archives comprises |
+| Modifier les brouillons et leurs lignes, confirmer | Ses brouillons actifs | Tous les brouillons actifs | Tous les brouillons actifs |
+| Annuler une commande | Ses brouillons actifs | Brouillons et confirmées | Brouillons et confirmées |
+| Terminer une commande confirmée | Non | Oui | Oui |
+| Archiver/restaurer une commande terminée ou annulée | Non | Oui | Oui |
+| Indicateurs commerciaux | Ses commandes | Globaux | Globaux |
+| Journal commercial global | Non | Oui | Oui |
 | Profil et notifications | Son compte | Son compte | Son compte |
 
 Un administrateur attribue un rôle dans **Utilisateurs → Modifier le rôle**. La confirmation est protégée par CSRF et journalisée. Seul un compte dont l’adresse e-mail est vérifiée peut recevoir le rôle ADMIN. Le dernier administrateur vérifié ne peut pas être rétrogradé. Les permissions relisent le rôle en base, y compris avec une session déjà ouverte.
@@ -122,7 +130,7 @@ DB_SQLITE_PATH=database/helpdesk.sqlite
 
 Les variables d’environnement reconnues et non vides ont priorité sur `config.php`, y compris lorsque PHP ne remplit pas `$_ENV`. Les variables non reconnues sont ignorées. Les clés de connexion MySQL du skeleton sont conservées, mais le périmètre HelpDesk et ses nouvelles migrations est **SQLite**.
 
-`SESSION_SAVE_PATH` et `SESSION_PREFIX` permettent d’isoler les sessions de test. Par défaut, les sessions utilisent le répertoire temporaire du système et le préfixe `flight_sess_`.
+`SESSION_SAVE_PATH` et `SESSION_PREFIX` permettent d’isoler les sessions de test. `TWIG_CACHE_PATH` accepte un répertoire absolu facultatif pour le cache des vues ; les tests HTTP HelpDesk utilisent un cache temporaire, supprimé à leur arrêt. Sans cette surcharge, le cache reste dans `app/cache/twig`. Par défaut, les sessions utilisent le répertoire temporaire du système et le préfixe `flight_sess_`.
 
 ### Chemin SQLite
 
@@ -228,6 +236,7 @@ composer check
 node --test tests/js/feedback.test.cjs
 python3 tests/http/helpdesk_smoke.py
 python3 tests/http/commerce_smoke.py
+python3 tests/http/commandes_smoke.py
 ```
 
 `composer check` regroupe PHPUnit et PHPStan niveau 8. Le script HTTP crée ses propres bases SQLite, comptes, sessions et serveur sur un port libre, puis nettoie ses ressources. Il teste aussi une copie de `database/before-ticket-trash-20261205.sqlite` si cette sauvegarde locale est disponible. Il ne migre jamais la base réelle.
@@ -266,8 +275,60 @@ Ne pas recopier `config_sample.php` sur une configuration existante. Comparer le
 - SMTP est configuré pour Mailpit local ; un déploiement public demande sa propre configuration et HTTPS.
 - Le renvoi des e-mails n’a pas de limitation spécifique ; la réinitialisation ne révoque pas toutes les sessions déjà ouvertes.
 - La recherche couvre les variantes courantes du français, sans garantir toutes les variantes Unicode.
-- La liste des utilisateurs et l’historique d’un ticket ne sont pas paginés ; les listes principales de tickets, corbeille, journal et notifications le sont.
+- L’historique d’un ticket n’est pas paginé ; les listes de tickets, utilisateurs (20 comptes par page), corbeille, journal et notifications le sont. Le changement de rôle conserve la page de la liste des utilisateurs.
 - Le fonctionnement natif des formulaires est couvert en HTTP. Le contrôle visuel Chrome avec et sans JavaScript reste nécessaire si les permissions de pilotage du navigateur sont indisponibles.
 - Le projet vise SQLite et une installation universitaire locale à la racine du serveur. Il ne fournit ni API métier publique ni service de notification externe.
 
 Le [guide de passation de la partie 2](PARTIE_2_BINOME.md) décrit les tables, la tarification, les permissions et les tâches restantes. Les audits historiques restent disponibles dans le dépôt.
+
+## Commandes et mouvements de stock
+
+Une commande est créée en brouillon avec une référence aléatoire unique et un créateur imposés par le serveur. Le même formulaire de création retourne la même commande. Les écritures suivantes exigent la version relue sous verrou `BEGIN IMMEDIATE` ; un formulaire dépassé retourne 409. Les lignes restent distinctes, même lorsque le même article est ajouté plusieurs fois, afin de conserver chaque prix historique. Modifier une quantité conserve ce prix. Retirer une ligne exige une confirmation ; aucun stock n’est réservé dans un brouillon.
+
+Les transitions sont `brouillon → confirmee`, `brouillon → annulee`, `confirmee → terminee` et `confirmee → annulee`. Un employé confirme ses propres brouillons mais ne termine ni n’annule une commande confirmée. La confirmation exige un client actif, au moins une ligne, des articles actifs dans des catégories actives et un stock suffisant pour les quantités cumulées de chaque produit. Débits, mouvements, statut et journal sont atomiques. Un service ne débite rien. La terminaison ne débite rien de plus. Les commandes terminées ne peuvent pas être annulées ; les retours commerciaux restent hors périmètre.
+
+L’annulation d’une confirmée restitue les débits historiques, indépendamment du catalogue actuel. Si le produit est devenu un service, `stock_restitue` conserve les quantités physiques rendues et apparaît sur sa fiche. Lorsque la fiche redevient un produit, ce reliquat s’ajoute au stock saisi une seule fois. La limite de stock reste 1 000 000 ; une restitution qui la dépasserait est refusée atomiquement et demande un ajustement du catalogue. Le type et le stock du catalogue ne doivent pas être modifiés directement en SQL en exploitation.
+
+Les prix sont des entiers de 0 à 1 000 000 000 Ar ; les quantités vont de 1 à 1 000 000. Le total calculé est borné à 1 000 000 000 000 000 Ar par commande avant chaque écriture de ligne. Aucun total redondant n’est stocké. Les agrégats du tableau de bord évitent les flottants : au-delà de la borne sûre de nombre de commandes terminées (9 223 sur PHP 64 bits), le montant est remplacé par une invitation à réduire la période.
+
+Seules les commandes terminées ou annulées sont archivables. Archivage et restauration ne changent pas le stock ; aucune purge commerciale n’existe. La fiche commande affiche les tickets accessibles et son historique. La fiche client donne un lien vers ses commandes filtrées dans le périmètre de l’utilisateur et ses vingt derniers tickets accessibles.
+
+Une commande choisie dans un ticket impose son client ; si le champ client est vide, le serveur le déduit. Un client différent est refusé. Les associations restent facultatives. Une association archivée déjà présente peut être conservée ; une nouvelle association vers une archive est refusée. Une commande liée à un ticket ne change pas de client avant retrait de ses associations. Un ticket ne révèle pas la référence d’une commande inaccessible.
+
+Le tableau de bord compte les commandes non archivées selon leur date de création UTC et leur statut actuel. Le montant des terminées utilise leur date de terminaison UTC, avec les mêmes bornes inclusives de période. Il ne représente pas des paiements encaissés. Clients et catalogue actifs ainsi que ruptures sont des compteurs actuels globaux réservés aux gestionnaires et administrateurs. Les employés voient les indicateurs de leurs propres commandes. Le journal commercial global est disponible dans le menu de gestion ; chaque commande expose son historique aux utilisateurs autorisés à la consulter.
+
+## Migration vérifiée de la partie 2
+
+La nouvelle migration est `20261209000000_commandes.sql`. Elle ajoute versions, date de terminaison, mouvements, reçus et stock différé. Pour élargir les contraintes SQLite du journal sans supprimer l’ancienne table, elle conserve celle-ci sous `journal_commercial_partie1`, copie toutes les lignes dans `journal_commercial`, puis ajoute son nouvel index. La table conservée est un instantané technique ; seul le nouveau journal reçoit les événements. Les anciennes migrations restent inchangées. Les anciens reçus de tickets sont conservés et marqués indisponibles lors d’une purge, afin d’empêcher leur rejeu même si un identifiant est réutilisé.
+
+Suspendre les écritures de l’application pendant la mise à jour. Le script ci-dessous utilise la configuration locale et son overlay d’environnement, refuse une base absente, crée une sauvegarde SQLite unique, migre une copie temporaire avec Runway, compare chaque ancienne colonne de chaque ancienne ligne, contrôle les clés étrangères, l’intégrité et le second passage. Il ne charge aucun seed. La simulation seule laisse la base d’origine intacte :
+
+```bash
+python3 tools/migrer_sans_perte.py
+```
+
+Après cette simulation, appliquer avec les mêmes contrôles et une nouvelle sauvegarde intacte :
+
+```bash
+python3 tools/migrer_sans_perte.py --appliquer
+composer check
+node --test tests/js/feedback.test.cjs
+python3 tests/http/helpdesk_smoke.py
+python3 tests/http/commerce_smoke.py
+python3 tests/http/commandes_smoke.py
+```
+
+Le script accepte aussi une sélection explicite par `DB_SQLITE_PATH=/chemin/absolu/helpdesk.sqlite`. Conserver toutes les sauvegardes hors Git. Une erreur arrête la procédure ; ne pas effacer ou recréer une base pour la contourner.
+
+## Démonstration complète isolée
+
+Ce générateur exige un **nouveau fichier**, applique les migrations et données fictives, puis utilise le service métier pour créer les quatre statuts, plusieurs lignes, produits, services, mouvements, journaux et un ticket lié. Il génère un mot de passe temporaire commun aux seuls comptes fictifs de cette nouvelle base et l’affiche dans le terminal. Une seconde exécution sur le même fichier est refusée sans modification.
+
+```bash
+php tools/demo_commandes.php --nouvelle-base /tmp/helpdesk-demo-unique.sqlite
+DB_SQLITE_PATH=/tmp/helpdesk-demo-unique.sqlite composer start
+```
+
+Pour le parcours enseignant, se connecter avec le compte employé fictif, créer un client, une commande et ses lignes, filtrer la liste, puis tenter `/utilisateurs` (403). Confirmer la commande. Le gestionnaire peut la terminer, l’archiver avec confirmation ou annuler l’écran sans mutation, puis consulter les indicateurs et le journal. L’inscription reste testable sur cette base ; la vérification du mail exige Mailpit.
+
+Les maquettes UI/UX, la note de recherche sourcée, la justification académique des choix techniques et le suivi d’avancement du binôme sont des livrables universitaires distincts. Leur réalisation n’est pas attestée par les tests fonctionnels. Voir `rapport-adaptation-partie-2.txt` pour les résultats réellement exécutés et les réserves.

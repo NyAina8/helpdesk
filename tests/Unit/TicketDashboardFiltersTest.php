@@ -41,7 +41,7 @@ class TicketDashboardFiltersTest extends TestCase
         $ticket->method('getCategories')->willReturn([]);
         $ticket->method('getStatuts')->willReturn([]);
         $ticket->method('getPriorites')->willReturn([]);
-        return new TicketController($app, $session, $ticket, $role, new \App\Utils\Feedback($session));
+        return new TicketController($app, $session, $ticket, $role, new \App\Utils\Feedback($session), $this->createMock(\App\Utils\AssociationsCommerciales::class));
     }
 
     public function testListKeepsDashboardPeriodAndAlertAcrossPagination(): void

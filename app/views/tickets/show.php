@@ -191,4 +191,17 @@ require __DIR__ . '/../layouts/header.php';
 
 </section>
 
+
+
+<?php if (!empty($liens_commerciaux)): ?>
+<section><h2><?= htmlspecialchars($translate('Associations commerciales')) ?></h2>
+<?php if (isset($liens_commerciaux['client'])): ?>
+<p><a href="/clients/<?= (int) $liens_commerciaux['client']['id_client'] ?>"><?= htmlspecialchars($liens_commerciaux['client']['nom']) ?></a></p>
+<?php endif; ?>
+<?php if (isset($liens_commerciaux['commande'])): ?>
+<p><a href="/commandes/<?= (int) $liens_commerciaux['commande']['id_commande'] ?>"><?= htmlspecialchars($liens_commerciaux['commande']['reference']) ?></a></p>
+<?php endif; ?>
+</section>
+<?php endif; ?>
+
 <?php require __DIR__ . '/../layouts/footer.php'; ?>

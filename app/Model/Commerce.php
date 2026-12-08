@@ -148,6 +148,14 @@ final class Commerce
                 return $id;
             }
             $this->verifierVersion($courant, $version);
+            if ($entite === EntiteCommerciale::Produit && $valeurs['type'] === 'produit' && (int) $courant['stock_restitue'] > 0) {
+                $reserve = (int) $courant['stock_restitue'];
+                if ((int) $valeurs['stock'] > 1000000 - $reserve) {
+                    throw new DomainException('La restitution dépasserait la capacité du stock. Ajustez le catalogue.', 409);
+                }
+                $valeurs['stock'] = (int) $valeurs['stock'] + $reserve;
+                $this->db->prepare('UPDATE produit SET stock_restitue=0 WHERE id_produit=?')->execute([$id]);
+            }
             $this->verifierReferences($entite, $valeurs, $id);
             $champs = implode(', ', array_map(static fn (string $champ): string => "$champ = ?", $entite->champs()));
             $stmt = $this->db->prepare("UPDATE {$entite->value} SET $champs, version = version + 1, date_modification = CURRENT_TIMESTAMP WHERE {$entite->identifiant()} = ?");
@@ -191,10 +199,23 @@ final class Commerce
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public function nombreCommandes(int $id): int
+    /** @return list<array<string,mixed>> */
+    public function journalGeneral(int $acteur, int $page): array
     {
-        $stmt = $this->db->prepare('SELECT COUNT(*) FROM commande WHERE id_client = ? AND date_suppression IS NULL');
-        $stmt->execute([$id]);
+        if (!in_array($this->roles->nom($acteur), ['ADMIN', 'GESTIONNAIRE'], true)) {
+            throw new DomainException('Accès interdit.', 403);
+        }
+        $stmt = $this->db->prepare('SELECT j.*,u.nom,u.prenom FROM journal_commercial j JOIN utilisateur u ON u.id_utilisateur=j.id_auteur ORDER BY j.id_action DESC LIMIT 21 OFFSET ?');
+        $stmt->bindValue(1, (max(1, min($page, 1000000)) - 1) * 20, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function nombreCommandes(int $id, ?int $acteur = null): int
+    {
+        $scope = $acteur !== null && $this->roles->nom($acteur) === 'EMPLOYE' ? ' AND id_createur=?' : '';
+        $stmt = $this->db->prepare('SELECT COUNT(*) FROM commande WHERE id_client = ? AND date_suppression IS NULL' . $scope);
+        $stmt->execute($scope === '' ? [$id] : [$id, $acteur]);
         return (int) $stmt->fetchColumn();
     }
 

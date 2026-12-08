@@ -39,6 +39,8 @@ final class GestionRolesController
             $this->app->notFound();
             return;
         }
+        $page = $this->app->request()->query['page'];
+        $suffixe = is_string($page) && ctype_digit($page) ? '?page=' . max(1, min(100000, (int) $page)) : '';
         try {
             $compte = $this->gestion->compte($identifiant);
             if ($this->app->request()->method === 'POST') {
@@ -56,13 +58,14 @@ final class GestionRolesController
                     }
                     $this->feedback->success('Rôle mis à jour.');
                 }
-                $this->app->redirect($this->config->baseUrl() . 'utilisateurs', 303);
+                $this->app->redirect($this->config->baseUrl() . 'utilisateurs' . $suffixe, 303);
                 return;
             }
             $this->app->response()->header('Cache-Control', 'no-store');
             $this->app->response()->write($this->twig->render('utilisateurs/role.twig', [
                 'compte' => $compte,
                 'id' => $identifiant,
+                'retour_query' => $suffixe,
                 'roles' => Role::ROLES,
                 'csrf_token' => $this->csrf->token(),
             ]));

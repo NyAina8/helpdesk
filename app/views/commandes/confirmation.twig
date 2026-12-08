@@ -1,0 +1,6 @@
+{% extends 'layout.twig' %}
+{% block title %}{{ t('Confirmer une action sur la commande') }}{% endblock %}
+{% block body %}
+<h1>{{ block('title') }}</h1><p>{{ fiche.reference }} — {{ t(action) }}</p>
+<form method="post" data-loading-form><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="version" value="{{ fiche.version }}"><input type="hidden" name="confirmer" value="1"><button>{{ t('Confirmer') }}</button><a href="{{ base_url }}commandes/{{ fiche.id_commande }}?{{ contexte }}">{{ t('Annuler') }}</a></form>
+{% endblock %}

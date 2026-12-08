@@ -20,6 +20,9 @@
         {% for priority in priorities %}<option value="{{ priority.id_priorite }}" {{ values.id_priorite == priority.id_priorite ? 'selected' : '' }}>{{ t(priority.libelle) }}</option>{% endfor %}
     </select></p>
     <p>{{ t('Le titre est limité à 200 octets et la description à 10000 octets.') }}</p>
+    <p><label>{{ t('Client facultatif') }} <select name="id_client"><option value="">{{ t('Aucun') }}</option>{% for c in clients %}<option value="{{ c.id_client }}" {{ values.id_client|default('') == c.id_client ? 'selected' : '' }}>{{ c.nom }}</option>{% endfor %}</select></label></p>
+    <p><label>{{ t('Commande facultative') }} <select name="id_commande"><option value="">{{ t('Aucune') }}</option>{% for c in commandes %}<option value="{{ c.id_commande }}" {{ values.id_commande|default('') == c.id_commande ? 'selected' : '' }}>{{ c.reference }}</option>{% endfor %}</select></label></p>
+    <p>{{ t('Le client est déduit de la commande si le champ client est vide.') }}</p>
     <button type="submit">{{ t('Enregistrer') }}</button> <a href="{{ cancel_url }}">{{ t('Annuler') }}</a>
 </form>
 {% endblock %}

@@ -22,7 +22,8 @@ class HomeController
         private Ticket $ticket,
         private Environment $twig,
         private Csrf $csrf,
-        private Profile $profiles
+        private Profile $profiles,
+        private \App\Utils\DashboardCommercial $commerce
     ) {}
 
     public function index(): void
@@ -66,6 +67,7 @@ class HomeController
         ksort($priorities);
         $this->app->response()->header('Cache-Control', 'no-store');
         $this->app->response()->write($this->twig->render('dashboard.twig', [
+            'commerce' => $this->commerce->indicateurs((int) $user['id'], $period),
             'user' => $user, 'estAdmin' => $admin, 'vue_globale' => $vueGlobale, 'period' => $period,
             'total' => $total, 'resolved' => $resolved, 'active' => $total - $resolved,
             'notifications' => (bool) $this->profiles->get((int) $user['id'])['notifications'],

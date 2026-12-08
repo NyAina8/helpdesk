@@ -1,6 +1,6 @@
 # Modèle de données de HelpDesk
 
-Le domaine commercial utilise ses propres catégories. Les relations dessinées vers les tickets sont facultatives. L’association se fera dans la partie 2.
+Le domaine commercial utilise ses propres catégories. Les relations dessinées vers les tickets sont facultatives. Les associations sont validées côté serveur et restent facultatives.
 
 ```mermaid
 erDiagram
@@ -22,6 +22,9 @@ erDiagram
     UTILISATEUR ||--o{ COMMANDE : cree
     COMMANDE ||--o{ LIGNE_COMMANDE : contient
     PRODUIT ||--o{ LIGNE_COMMANDE : reference
+    COMMANDE ||--o{ MOUVEMENT_STOCK : trace
+    PRODUIT ||--o{ MOUVEMENT_STOCK : concerne
+    COMMANDE ||--o{ COMMANDE_SOUMISSION : deduplique
     CATEGORIE_COMMERCIALE ||--o{ PRODUIT : classe
     CLIENT o|--o{ TICKET : associe
     COMMANDE o|--o{ TICKET : associe
@@ -69,6 +72,7 @@ erDiagram
         text type
         int prix_ariary
         int stock "nullable pour les services"
+        int stock_restitue "retours physiques différés"
         int actif
         text date_suppression
         int version
@@ -79,6 +83,8 @@ erDiagram
         int id_createur FK
         text reference UK
         text statut
+        int version
+        text date_terminaison "UTC nullable"
         text date_suppression
     }
     LIGNE_COMMANDE {
@@ -87,6 +93,19 @@ erDiagram
         int id_produit FK
         int quantite
         int prix_unitaire_ariary
+    }
+    MOUVEMENT_STOCK {
+        int id_mouvement PK
+        int id_commande FK
+        int id_produit FK
+        int quantite
+        text sens "debit ou restitution"
+        text date_creation
+    }
+    COMMANDE_SOUMISSION {
+        text jeton PK
+        int id_utilisateur FK
+        int id_commande FK
     }
     JOURNAL_COMMERCIAL {
         int id_action PK
@@ -114,4 +133,10 @@ erDiagram
 | OrderLine | `ligne_commande` |
 | AuditLog | `journal_commercial` et les historiques distincts des tickets |
 
-Un brouillon de commande peut n’avoir aucune ligne en base. Le futur workflow devra refuser la confirmation d’une commande vide. Les identifiants du journal et des reçus commerciaux sont polymorphes. Le journal de suppression des tickets conserve un instantané de l’auteur et du ticket, même après la purge. Les mutations applicatives écrivent ces tables avec la fiche, dans une même transaction.
+Un brouillon de commande peut n’avoir aucune ligne en base. Le workflow refuse la confirmation d’une commande vide. Les identifiants du journal et des reçus commerciaux sont polymorphes. Le journal de suppression des tickets conserve un instantané de l’auteur et du ticket, même après la purge. Les mutations applicatives écrivent ces tables avec la fiche, dans une même transaction.
+
+La migration `20261209000000_commandes.sql` ajoute les colonnes et tables du workflow. La paire `(id_commande, id_produit, sens)` est unique dans `mouvement_stock`. Une confirmation cumule les quantités par produit et écrit un seul débit par produit ; l’annulation écrit une seule restitution correspondante. Les services ne créent aucun débit. Le stock différé conserve les retours lorsque le catalogue est devenu un service ; le stock SQL du service reste NULL.
+
+`commande.version` commence à 1 et augmente lors de chaque mutation effective, y compris une ligne, une transition ou un archivage. `date_terminaison` est écrite uniquement lors du passage à `terminee`. Les dates sont UTC. Les lignes ont un prix historique entier, sans total stocké ; le service borne le total à 10^15 Ar avant les écritures. Aucun effacement en cascade des commandes ou produits n’est introduit.
+
+`journal_commercial` accepte désormais `commande`, ainsi que `ligne`, `confirmation`, `annulation` et `terminaison` comme actions. L’ancienne table et son index sont conservés par renommage sous `journal_commercial_partie1` ; les événements sont copiés intégralement dans le journal actif et son index `idx_journal_commercial_v2_entite`. Cet instantané ne reçoit plus d’écritures. `ticket_soumission.disponible` est marqué à 0 à la purge ; le reçu reste présent et ne peut plus désigner un ticket ultérieur utilisant le même identifiant.

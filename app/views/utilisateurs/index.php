@@ -1,6 +1,10 @@
 <?php
 $translator ??= new \App\Utils\Translator();
 $translate ??= [$translator, 'text'];
+$page = (int) ($page ?? 1);
+$nombrePages = (int) ($nombrePages ?? 1);
+$total = (int) ($total ?? 0);
+$urlListe = (string) ($urlListe ?? '/utilisateurs');
 /**
  * @var list<array<string,mixed>> $utilisateurs
  */
@@ -32,11 +36,24 @@ $translate ??= [$translator, 'text'];
                 <td><?= htmlspecialchars($u['prenom']) ?></td>
                 <td><?= htmlspecialchars($u['email']) ?></td>
                 <td><?= htmlspecialchars($translate($u['role'])) ?></td>
-                <td><a href="/utilisateurs/<?= (int) $u['id_utilisateur'] ?>/role"><?= htmlspecialchars($translate('Modifier le rôle')) ?></a></td>
+                <td><a href="<?= htmlspecialchars($urlListe) ?>/<?= (int) $u['id_utilisateur'] ?>/role?page=<?= (int) $page ?>"><?= htmlspecialchars($translate('Modifier le rôle')) ?></a></td>
             </tr>
         <?php endforeach; ?>
     </tbody>
 </table>
+<?php endif; ?>
+
+<p><?= (int) $total ?> <?= htmlspecialchars($translate('utilisateur(s).')) ?></p>
+<?php if ($nombrePages > 1): ?>
+<nav aria-label="<?= htmlspecialchars($translate('Pagination')) ?>">
+    <?php if ($page > 1): ?>
+        <a href="<?= htmlspecialchars($urlListe) ?>?page=<?= (int) ($page - 1) ?>"><?= htmlspecialchars($translate('Page précédente')) ?></a>
+    <?php endif; ?>
+    <span><?= htmlspecialchars($translate('Page')) ?> <?= (int) $page ?> / <?= (int) $nombrePages ?></span>
+    <?php if ($page < $nombrePages): ?>
+        <a href="<?= htmlspecialchars($urlListe) ?>?page=<?= (int) ($page + 1) ?>"><?= htmlspecialchars($translate('Page suivante')) ?></a>
+    <?php endif; ?>
+</nav>
 <?php endif; ?>
 
 <?php require __DIR__ . '/../layouts/footer.php'; ?>

@@ -25,6 +25,8 @@ class Ticket
                     t.id_statut,
                     t.id_categorie,
                     t.id_priorite,
+                    t.id_client,
+                    t.id_commande,
                     c.libelle AS categorie,
                     s.libelle AS statut,
                     p.libelle AS priorite,

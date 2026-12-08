@@ -25,8 +25,24 @@ final class CommerceController
         private Config $config,
         private Csrf $csrf,
         private Feedback $feedback,
-        private Environment $twig
+        private Environment $twig,
+        private \App\Utils\AssociationsCommerciales $associations
     ) {}
+
+    public function journal(): void
+    {
+        try {
+            $page = max(1, $this->entier($this->get('page')));
+            $lignes = $this->commerce->journalGeneral($this->acteur(), $page);
+            $this->app->response()->header('Cache-Control', 'no-store');
+            $this->app->response()->write($this->twig->render('commerce/journal.twig', [
+                'lignes' => array_slice($lignes, 0, 20), 'suivant' => count($lignes) > 20,
+                'page' => $page, 'csrf_token' => $this->csrf->token(),
+            ]));
+        } catch (DomainException $e) {
+            $this->erreur($e);
+        }
+    }
 
     public function index(string $module): void
     {
@@ -56,8 +72,9 @@ final class CommerceController
             $fiche = $this->fiche($entite, $idFiche, $role);
             $this->render('detail', $entite, $role, $this->filtres($entite), [
                 'fiche' => $fiche,
+                'tickets' => $entite === EntiteCommerciale::Client ? $this->associations->ticketsClient($this->acteur(), $idFiche) : [],
                 'historique' => Role::permetCommerce($role, $entite->value, 'archives') ? $this->commerce->journal($entite, $idFiche) : [],
-                'commandes' => $entite === EntiteCommerciale::Client ? $this->commerce->nombreCommandes($idFiche) : null,
+                'commandes' => $entite === EntiteCommerciale::Client ? $this->commerce->nombreCommandes($idFiche, $this->acteur()) : null,
             ]);
         } catch (DomainException $erreur) {
             $this->erreur($erreur);

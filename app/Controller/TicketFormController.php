@@ -25,7 +25,8 @@ class TicketFormController
         private Csrf $csrf,
         private Feedback $feedback,
         private Environment $twig,
-        private Config $config
+        private Config $config,
+        private \App\Utils\AssociationsCommerciales $associations
     ) {}
 
     private function input(string $key): string
@@ -62,12 +63,13 @@ class TicketFormController
         $query = http_build_query($context);
         $post = $this->app->request()->method === 'POST';
         $values = $post ? [
+            'id_client' => $this->input('id_client'), 'id_commande' => $this->input('id_commande'),
             'titre' => $this->input('titre'), 'description' => $this->input('description'),
             'id_categorie' => $this->input('id_categorie'), 'id_priorite' => $this->input('id_priorite'),
         ] : ($ticket ?? ['titre' => '', 'description' => '', 'id_categorie' => '', 'id_priorite' => 2]);
         $token = $post ? $this->input('submission_token') : bin2hex(random_bytes(32));
         $version = $post ? $this->input('version') : ($ticket === null ? '' : TicketEditor::version(
-            (string) $ticket['titre'], (string) $ticket['description'], (int) $ticket['id_categorie'], (int) $ticket['id_priorite']
+            (string) $ticket['titre'], (string) $ticket['description'], (int) $ticket['id_categorie'], (int) $ticket['id_priorite'], isset($ticket['id_client']) ? (int) $ticket['id_client'] : null, isset($ticket['id_commande']) ? (int) $ticket['id_commande'] : null
         ));
         $tokens = $this->session->get('ticket_forms');
         $tokens = is_array($tokens) ? array_filter($tokens, static fn ($expires): bool => is_int($expires) && $expires > time()) : [];
@@ -85,8 +87,17 @@ class TicketFormController
                 return;
             }
             try {
+                $liens = [];
+                foreach (['id_client', 'id_commande'] as $champ) {
+                    $brut = $this->input($champ);
+                    $entier = filter_var($brut, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+                    if ($brut !== '' && $entier === false) {
+                        throw new \DomainException('Association commerciale invalide.', 422);
+                    }
+                    $liens[$champ] = $brut === '' ? null : (int) $entier;
+                }
                 $saved = $this->editor->save($actor, $id === null ? null : (int) $id,
-                    $values['titre'], $values['description'], (int) filter_var($values['id_categorie'], FILTER_VALIDATE_INT), (int) filter_var($values['id_priorite'], FILTER_VALIDATE_INT), $token, $version);
+                    $values['titre'], $values['description'], (int) filter_var($values['id_categorie'], FILTER_VALIDATE_INT), (int) filter_var($values['id_priorite'], FILTER_VALIDATE_INT), $token, $version, ['id_client' => $liens['id_client'], 'id_commande' => $liens['id_commande']]);
                 $this->feedback->success($id === null ? 'Ticket créé.' : 'Ticket enregistré.');
                 $this->app->redirect($this->config->baseUrl() . 'tickets/' . $saved . ($query === '' ? '' : '?' . $query), 303);
                 return;
@@ -97,6 +108,8 @@ class TicketFormController
         }
         $this->app->response()->header('Cache-Control', 'no-store');
         $this->app->response()->write($this->twig->render('tickets/form.twig', [
+            'clients' => $this->associations->clients(isset($ticket['id_client']) ? (int) $ticket['id_client'] : null),
+            'commandes' => $this->associations->commandes($actor, isset($ticket['id_commande']) ? (int) $ticket['id_commande'] : null),
             'values' => $values, 'error' => $error, 'editing' => $id !== null,
             'categories' => $this->tickets->getCategories(), 'priorities' => $this->tickets->getPriorites(),
             'csrf_token' => $this->csrf->token(), 'submission_token' => $token, 'version' => $version,

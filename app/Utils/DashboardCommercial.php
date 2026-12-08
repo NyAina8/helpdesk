@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Utils;
+
+use App\Model\Role;
+use DomainException;
+use flight\database\SimplePdo;
+use PDO;
+
+class DashboardCommercial
+{
+    public function __construct(private SimplePdo $db, private Role $roles) {}
+
+    /** @param array{debut:string,fin:string} $periode
+     * @return array<string,mixed>
+     */
+    public function indicateurs(int $acteur, array $periode): array
+    {
+        $role = $this->roles->nom($acteur);
+        if (!in_array($role, Role::ROLES, true)) {
+            throw new DomainException('Accès interdit.', 403);
+        }
+        $global = $role !== 'EMPLOYE';
+        $scope = $global ? '' : ' AND o.id_createur=' . $acteur;
+        $fin = (new \DateTimeImmutable($periode['fin']))->modify('+1 day')->format('Y-m-d') . ' 00:00:00';
+        $bornes = [$periode['debut'] . ' 00:00:00', $fin];
+        $stmt = $this->db->prepare("SELECT o.statut,COUNT(*) AS total FROM commande o WHERE o.date_suppression IS NULL AND o.date_creation>=? AND o.date_creation<? $scope GROUP BY o.statut");
+        $stmt->execute($bornes);
+        $statuts = array_fill_keys(Commandes::STATUTS, 0);
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $s) {
+            $statuts[(string) $s['statut']] = (int) $s['total'];
+        }
+        // Une somme monétaire SQL est lancée seulement lorsque sa borne est entière et sûre.
+        $where = "o.statut='terminee' AND o.date_suppression IS NULL AND o.date_terminaison>=? AND o.date_terminaison<? $scope";
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM commande o WHERE $where");
+        $stmt->execute($bornes);
+        $nombre = (int) $stmt->fetchColumn();
+        $montant = null;
+        if ($nombre <= intdiv(PHP_INT_MAX, Commandes::MAX_TOTAL)) {
+            $stmt = $this->db->prepare("SELECT COALESCE(SUM(l.quantite*l.prix_unitaire_ariary),0) FROM ligne_commande l JOIN commande o USING(id_commande) WHERE $where");
+            $stmt->execute($bornes);
+            $montant = (int) $stmt->fetchColumn();
+        }
+        $clients = $global ? (int) $this->db->fetchField('SELECT COUNT(*) FROM client WHERE date_suppression IS NULL') : null;
+        $produits = $global ? (int) $this->db->fetchField('SELECT COUNT(*) FROM produit p JOIN categorie_commerciale c USING(id_categorie_commerciale) WHERE p.date_suppression IS NULL AND c.date_suppression IS NULL AND p.actif=1') : null;
+        $ruptures = $global ? (int) $this->db->fetchField("SELECT COUNT(*) FROM produit p JOIN categorie_commerciale c USING(id_categorie_commerciale) WHERE p.type='produit' AND p.stock=0 AND p.actif=1 AND p.date_suppression IS NULL AND c.date_suppression IS NULL") : null;
+        return ['statuts' => $statuts, 'total' => array_sum($statuts), 'montant' => $montant, 'clients' => $clients, 'produits' => $produits, 'ruptures' => $ruptures, 'global' => $global];
+    }
+}

@@ -1,3 +1,5 @@
+> Mise à jour partie 2 : les écrans, transitions, mouvements, associations et indicateurs décrits comme restant à faire dans cette passation historique sont désormais implémentés. Consulter README.md, MODELE_DONNEES.md et rapport-adaptation-partie-2.txt pour l’état actuel et les réserves de recette. Les dictionnaires ci-dessous décrivent le point de départ de la partie 1.
+
 # Partie 2 — Passation HelpDesk
 
 ## Ce qui est disponible

@@ -39,7 +39,9 @@ class HomeControllerTest extends TestCase
         $csrf->method('token')->willReturn('valid-csrf');
         $profiles = $this->createMock(Profile::class);
         $profiles->method('get')->willReturn(['notifications' => $notifications ? 1 : 0]);
-        return new HomeController($app, $session, $role, $ticket, $twig, $csrf, $profiles);
+        $commerce = $this->createMock(\App\Utils\DashboardCommercial::class);
+        $commerce->method('indicateurs')->willReturn(['global' => $admin, 'clients' => 0, 'produits' => 0, 'ruptures' => 0, 'montant' => 0, 'total' => 0, 'statuts' => []]);
+        return new HomeController($app, $session, $role, $ticket, $twig, $csrf, $profiles, $commerce);
     }
 
     public function testDashboardRendersScopedTotalsLinksAndNoCss(): void

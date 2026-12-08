@@ -105,6 +105,29 @@ class TicketEditorTest extends TestCase
         self::assertCount(0, $this->db->fetchAll('PRAGMA foreign_key_check'));
     }
 
+    public function testInitialErrorSurvivesAnAutomaticRollback(): void
+    {
+        $this->db->exec("CREATE TRIGGER fail_history_rollback BEFORE INSERT ON historique_ticket BEGIN SELECT RAISE(ROLLBACK, 'original ticket error'); END");
+        try {
+            $this->createTicket();
+            self::fail('Failure expected');
+        } catch (\PDOException $e) {
+            self::assertStringContainsString('original ticket error', $e->getMessage());
+        }
+        self::assertSame(0, (int) $this->db->fetchField('SELECT COUNT(*) FROM ticket'));
+    }
+
+    public function testPurgedReceiptCannotReturnADeadOrReusedTicket(): void
+    {
+        $id = $this->createTicket();
+        $trash = new \App\Utils\TicketTrash($this->db);
+        $trash->apply($id, 1, 'suppression', null);
+        $trash->apply($id, 1, 'purge', (string) $this->db->fetchField('SELECT reference FROM ticket_corbeille'));
+        $this->db->prepare("INSERT INTO ticket(id_ticket,titre,description,id_utilisateur,id_categorie,id_statut,id_priorite) VALUES (?,'Autre ticket','Autre description.',3,1,1,2)")->execute([$id]);
+        $this->expectExceptionCode(409);
+        $this->createTicket();
+    }
+
     public function testReferenceAndLengthValidationLeaveDatabaseUntouched(): void
     {
         foreach ([['ab', 'Description valide.', 1, 1], ['Titre', 'court', 1, 1], ['Titre', 'Description valide.', 999, 1], ['Titre', 'Description valide.', 1, 999]] as [$title, $description, $category, $priority]) {

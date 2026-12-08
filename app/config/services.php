@@ -62,7 +62,8 @@ if (DatabaseFactory::isEnabled($config)) {
 
 
 $viewsPath = $projectRoot . $ds . 'app' . $ds . 'views';
-$twigCache = $projectRoot . $ds . 'app' . $ds . 'cache' . $ds . 'twig';
+$cachePath = $config->get('views.cache_path');
+$twigCache = is_string($cachePath) && $cachePath !== '' ? $cachePath : $projectRoot . $ds . 'app' . $ds . 'cache' . $ds . 'twig';
 if (!is_dir($twigCache)) {
     mkdir($twigCache, 0775, true);
 }
@@ -113,6 +114,7 @@ $unread = $notifications !== null && is_array($user) ? $notifications->unread((i
 $twig->addGlobal('unread_notifications', $unread);
 $roleCourant = $db instanceof SimplePdo && is_array($user) ? (new \App\Model\Role($db))->nom((int) $user['id']) : null;
 $twig->addGlobal('current_admin', $roleCourant === 'ADMIN');
+$twig->addGlobal('current_manager', in_array($roleCourant, ['ADMIN', 'GESTIONNAIRE'], true));
 $app->view()->set('role_courant', $roleCourant);
 $app->view()->set('unread_notifications', $unread);
 
@@ -170,6 +172,10 @@ $container = $container->addRule(\App\Utils\Feedback::class, ['shared' => true])
 $container = $container->addRule(\App\Utils\Profile::class, ['shared' => true]);
 if ($db instanceof SimplePdo) {
     $container = $container->addRule(SimplePdo::class, ['shared' => true]);
+}
+
+foreach ([\App\Utils\Commandes::class, \App\Utils\TransactionSqlite::class, \App\Utils\AssociationsCommerciales::class, \App\Utils\DashboardCommercial::class] as $service) {
+    $container = $container->addRule($service, ['shared' => true]);
 }
 
 $app->registerContainerHandler(function ($class, $params) use ($container) {

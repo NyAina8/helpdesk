@@ -35,6 +35,18 @@ class Role
         return $this->estAdmin($idUtilisateur) || $this->estGestionnaire($idUtilisateur);
     }
 
+    public static function permetCommande(?string $role, string $action, bool $proprietaire = false, string $statut = ''): bool
+    {
+        if (!in_array($role, self::ROLES, true)) {
+            return false;
+        }
+        if ($role !== 'EMPLOYE') {
+            return in_array($action, ['consulter', 'creer', 'modifier', 'confirmer', 'annuler', 'terminer', 'archiver', 'restaurer', 'archives'], true);
+        }
+        return $action === 'creer' || ($proprietaire && ($action === 'consulter'
+            || (in_array($action, ['modifier', 'confirmer', 'annuler'], true) && $statut === 'brouillon')));
+    }
+
     public static function permetCommerce(?string $role, string $entite, string $action): bool
     {
         if (!in_array($role, self::ROLES, true)) {

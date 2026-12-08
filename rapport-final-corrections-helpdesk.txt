@@ -1,4 +1,6 @@
 RAPPORT FINAL — CORRECTIONS HELPDESK
+Mise à jour du 8 décembre 2026 : voir la section 12 pour la reprise et les résultats actuels. Les sections 1 à 11 conservent le compte rendu historique du 7 décembre.
+
 Date : 7 décembre 2026 — fuseau Indian/Antananarivo
 
 1. RÉSUMÉ ET VERDICT
@@ -242,3 +244,71 @@ Modifiés :
 Cas local : app/config/config.php existe encore sur disque et reste configuré pour database.sqlite ; il est retiré du suivi et ignoré. AGENTS.md et SECURITY.md ont seulement été alignés sur les nouveaux chemins et mécanismes réellement présents, sans assouplissement de sécurité.
 
 FIN DU RAPPORT — Code testé, livraison avec les réserves explicitement indiquées ; aucun 100/100 automatique.
+
+
+12. REPRISE DU 8 DÉCEMBRE 2026 — FINALISATION HELPDESK
+
+Périmètre confirmé par l’utilisateur : finalisation HelpDesk, et non développement des commandes. Le dépôt était différent de celui du 7 décembre : des modifications commerciales et de commandes existaient déjà. Leur contenu a été préservé. Les résultats initiaux de cette reprise étaient de 101 tests PHPUnit / 854 assertions, 5 tests Node, aucune erreur PHPStan et 79 contrôles HTTP HelpDesk sans Mailpit.
+
+Corrections complémentaires réalisées :
+- Liste des utilisateurs limitée à 20 comptes par page côté SQL, avec nombre total, précédent/suivant et tri stable sur nom, prénom et identifiant.
+- Valeurs de page invalides, tableaux et nombres excessifs normalisés ; une page au-delà de la dernière est bornée. Une liste vide conserve une page valide.
+- Aucun mot de passe sélectionné dans les résultats. Les routes restent réservées aux administrateurs ; les contrôles existants de changement de rôle ne sont pas modifiés.
+- Conservation de la page dans le lien vers le formulaire de rôle, son action POST, le lien Annuler et la redirection 303 après enregistrement.
+- Traduction centralisée des nouveaux libellés.
+- Configuration facultative TWIG_CACHE_PATH -> views.cache_path. Les essais HTTP utilisent un cache Twig dans leur répertoire temporaire, évitant de réutiliser les vues compilées de l’installation locale. Sans surcharge, le chemin reste app/cache/twig. Le cache obsolète de la seule vue de rôle modifiée est invalidé localement ; aucun autre cache préexistant n’est effacé.
+- README et tableau de configuration AGENTS.md alignés sur ces changements.
+
+Nouveaux contrôles :
+- 3 tests unitaires de pagination : limites, ordre stable à noms identiques, pages invalides, dernière page et liste vide.
+- 1 test de surcharge du cache par environnement.
+- 7 contrôles HTTP supplémentaires : 20 lignes sur la première page, page suivante, 8 lignes restantes et lien précédent sur un jeu de 28 comptes fictifs, formulaire/annulation avec page, retour après changement de rôle, page excessive et cache Twig isolé.
+
+Résultats finaux de reprise :
+- composer check : 105 tests PHPUnit, 887 assertions, tous réussis ; PHPStan niveau 8, aucune erreur sur 84 fichiers.
+- python3 tests/http/helpdesk_smoke.py : 86 contrôles HTTP/SQLite réussis. Ce passage n’inclut pas Mailpit. La réception SMTP avait été validée le 7 décembre ; aucun nouvel essai Mailpit n’est revendiqué le 8.
+- node --test tests/js/feedback.test.cjs : 5 tests réussis à la reprise ; aucun JavaScript modifié ensuite.
+- git diff --check : aucune erreur.
+
+Les premières vérifications ont détecté un problème de construction de la requête dans le nouveau test unitaire, puis les déclarations de variables de la vue native manquantes pour PHPStan. Les corrections ont été vérifiées sans affaiblir les assertions. Le premier essai HTTP du formulaire de rôle utilisait une ancienne version compilée de ce template ; avec le cache isolé, formulaire, Annuler et redirection conservent correctement la page. Aucun de ces échecs intermédiaires n’est compté comme un succès.
+
+Les messages de rollback déjà présents dans la suite avant cette reprise concernent les tests commerciaux existants ; ils n’ont pas été masqués ou corrigés hors périmètre. La suite se termine sans échec. La version ancienne de PHPStan continue d’émettre son avertissement habituel, sans erreur d’analyse.
+
+Navigateur : tentative renouvelée. L’inventaire indique toujours que l’hôte d’accès navigateur est indisponible ; la demande d’accès à Chrome expire. Le chargement réellement observé dans Chrome, la fermeture des notifications et les parcours avec/sans JavaScript restent donc non validés visuellement.
+
+Recette restant à faire avec un navigateur accessible :
+1. Exécuter python3 tests/http/helpdesk_smoke.py --serve ; ce serveur utilise une base, des comptes, des sessions et un cache isolés.
+2. Ouvrir l’adresse affichée. Les identifiants fictifs sont dans helpdesk-http-session.json, dans le répertoire temporaire du système utilisé par Python.
+3. Vérifier le chargement de feedback.js sur connexion, profil, liste/détail et formulaires sans refus CSP.
+4. JavaScript actif : vérifier chargement, double clic sans double création, fermeture manuelle du message et retour arrière sans bouton bloqué.
+5. JavaScript désactivé : vérifier les formulaires natifs, la conservation de saisie non sensible sur erreur et les redirections après succès.
+6. Vérifier les deux pages d’utilisateurs, Annuler et retour après changement de rôle en administrateur ; vérifier le refus en employé.
+7. Arrêter uniquement ce script avec Ctrl+C pour supprimer les ressources de recette.
+
+Conservation et nettoyage :
+- Les empreintes des 5 fichiers SQLite présents au début de cette reprise sont inchangées.
+- Aucun serveur préexistant arrêté, aucune migration réelle appliquée, aucun compte/ticket/historique réel modifié.
+- Les répertoires helpdesk-http-* temporaires ont été supprimés et leurs serveurs arrêtés par le script. Le dernier essai n’a laissé aucun cache Twig dans le cache partagé de l’application.
+- Parmi les fichiers déjà modifiés ou non suivis au départ, 40 sont identiques par SHA-256. Trois autres ont reçu uniquement les ajouts nécessaires à cette reprise : README.md, app/config/services.php et app/Utils/translations.en.json. Les fichiers de commandes et les autres travaux commerciaux restent identiques.
+- Aucun commit, push, retrait supplémentaire du suivi Git ou commentaire de code ajouté pendant cette reprise. Aucune nouvelle migration n’est nécessaire pour cette pagination et ce cache facultatif.
+
+Fichiers concernés par cette reprise :
+.env.example
+AGENTS.md
+README.md
+app/Controller/UtilisateurController.php
+app/Controller/GestionRolesController.php
+app/Utils/Config.php
+app/Utils/translations.en.json
+app/config/config_sample.php
+app/config/services.php
+app/views/utilisateurs/index.php
+app/views/utilisateurs/role.twig
+tests/Unit/UtilisateurControllerTest.php (créé)
+tests/Unit/ConfigTest.php
+tests/http/helpdesk_smoke.py
+rapport-final-corrections-helpdesk.txt
+
+Mise à jour de la grille HelpDesk : le besoin Liste passe de 9/10 à 10/10 grâce à la pagination des utilisateurs. Les autres notes restent assorties des réserves précédentes : Authentification 10, Autorisation 10, Navigation 9, Détail 10, Formulaire 9, Suppression 10, Tableau de bord 10, Profil 9, Retour utilisateur 8. Total du périmètre HelpDesk : 95/100, contre 87/100 au départ. Cette actualisation ne certifie pas les fonctionnalités de commandes hors périmètre et ne remplace pas la recette Chrome manquante.
+
+Verdict de reprise : corrections HelpDesk terminées et contrôles disponibles réussis, livraison avec la réserve explicite de recette navigateur. Avant une mise à jour réelle, suivre la procédure de sauvegarde et de migration du README en tenant compte de TOUS les fichiers de migration actuellement présents ; les évolutions de commandes préexistantes n’ont pas été déployées par cette reprise.
