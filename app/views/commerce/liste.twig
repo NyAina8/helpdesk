@@ -8,10 +8,11 @@
 {% if permissions.archives %}
 <p><a href="{{ racine }}?{{ filtres|merge({archives: not filtres.archives, page: 1})|url_encode }}">{{ t(filtres.archives ? 'Afficher les fiches actives' : 'Afficher les archives') }}</a></p>
 {% endif %}
-<form method="get" action="{{ racine }}">
+<form method="get" action="{{ racine }}" data-search-form>
+    <input type="hidden" name="page" value="1">
     {% if filtres.archives %}<input type="hidden" name="archives" value="1">{% endif %}
     <label for="q">{{ t('Recherche') }}</label>
-    <input id="q" name="q" type="search" maxlength="200" value="{{ filtres.q }}">
+    <input id="q" name="q" type="search" maxlength="200" value="{{ filtres.q }}" data-search-input>
     {% if types %}
     <label for="type">{{ t('Type') }}</label>
     <select id="type" name="type">

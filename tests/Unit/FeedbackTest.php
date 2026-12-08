@@ -101,11 +101,14 @@ class FeedbackTest extends TestCase
         $twig->addGlobal('csp_nonce', 'request-nonce');
         $html = $twig->render('errors/feedback.twig', ['status' => 403, 'message' => 'Accès interdit.', 'reference' => '']);
         self::assertStringContainsString('<script nonce="request-nonce" src="/helpdesk/js/feedback.js" defer>', $html);
+        self::assertStringContainsString('<script nonce="request-nonce" src="/helpdesk/js/search.js" defer>', $html);
         $csp_nonce = 'request-nonce';
         $feedback_script_url = '/helpdesk/js/feedback.js';
+        $search_script_url = '/helpdesk/js/search.js';
         ob_start();
         require dirname(__DIR__, 2) . '/app/views/layouts/footer.php';
         $html = (string) ob_get_clean();
         self::assertStringContainsString('<script nonce="request-nonce" src="/helpdesk/js/feedback.js" defer>', $html);
+        self::assertStringContainsString('<script nonce="request-nonce" src="/helpdesk/js/search.js" defer>', $html);
     }
 }

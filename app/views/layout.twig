@@ -17,5 +17,6 @@
         {% block body %}{% endblock %}
     </main>
     <script nonce="{{ csp_nonce|default('') }}" src="{{ base_url }}js/feedback.js" defer></script>
+    <script nonce="{{ csp_nonce|default('') }}" src="{{ base_url }}js/search.js" defer></script>
 </body>
 </html>

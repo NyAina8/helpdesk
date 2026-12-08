@@ -124,6 +124,7 @@ $app->before('render', function () use ($app, $twig) {
 });
 $app->view()->set('csp_nonce', $nonce);
 $app->view()->set('feedback_script_url', $config->baseUrl() . 'js/feedback.js');
+$app->view()->set('search_script_url', $config->baseUrl() . 'js/search.js');
 $errorPages = new \App\Controller\FeedbackController($app, $twig);
 $app->map('error', function (\Throwable $error) use ($errorPages, $app): void {
     $errorPages->unexpected($error);

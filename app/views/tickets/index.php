@@ -52,7 +52,9 @@ $fleche = function (string $colonne) use ($parametres): string {
 
 <h2><?= ($vueGlobale ?? $estAdmin) ? $translate('Tous les tickets') : $translate('Mes tickets') ?></h2>
 
-<form action="/tickets" method="GET">
+<form action="/tickets" method="GET" data-search-form>
+
+    <input type="hidden" name="page" value="1">
 
     <label><?= htmlspecialchars($translate('Du')) ?> <input type="date" name="debut" value="<?= htmlspecialchars($parametres['debut'] ?? '') ?>"></label>
     <label><?= htmlspecialchars($translate('Au')) ?> <input type="date" name="fin" value="<?= htmlspecialchars($parametres['fin'] ?? '') ?>"></label>
@@ -62,6 +64,7 @@ $fleche = function (string $colonne) use ($parametres): string {
 
     <input type="search"
            name="recherche"
+           data-search-input
            placeholder="<?= htmlspecialchars($translate('Rechercher un ticket')) ?>"
            value="<?= htmlspecialchars($parametres['recherche']) ?>">
 

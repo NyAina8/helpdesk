@@ -4,8 +4,9 @@
 <h1>{{ t('Commandes') }}</h1>
 <a href="{{ base_url }}commandes/nouveau?{{ contexte }}">{{ t('Créer une commande') }}</a>
 {% if gestion %}<a href="{{ base_url }}commandes?archives={{ filtres.archives == '1' ? '0' : '1' }}">{{ t('Archives') }}</a>{% endif %}
-<form method="get">
-<label>{{ t('Recherche') }} <input name="q" value="{{ filtres.q }}" maxlength="200"></label>
+<form method="get" data-search-form>
+<input type="hidden" name="page" value="1">
+<label>{{ t('Recherche') }} <input type="search" name="q" value="{{ filtres.q }}" maxlength="200" data-search-input></label>
 <label>{{ t('Client') }} <select name="client"><option value="">{{ t('Tous') }}</option>{% for c in clients %}<option value="{{ c.id_client }}" {{ filtres.client == c.id_client ? 'selected' : '' }}>{{ c.nom }} {{ c.prenom }}</option>{% endfor %}</select></label>
 <label>{{ t('Statut') }} <select name="statut"><option value="">{{ t('Tous') }}</option>{% for s in statuts %}<option {{ s == filtres.statut ? 'selected' : '' }} value="{{ s }}">{{ t(s) }}</option>{% endfor %}</select></label>
 <label>{{ t('Du') }} <input type="date" name="debut" value="{{ filtres.debut }}"></label><label>{{ t('Au') }} <input type="date" name="fin" value="{{ filtres.fin }}"></label>
