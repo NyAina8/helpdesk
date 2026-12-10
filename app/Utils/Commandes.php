@@ -265,7 +265,8 @@ final class Commandes
         if (!empty($f['debut']) && !empty($f['fin'])) {
             $where[] = 'o.date_creation>=? AND o.date_creation<?';
             $params[] = $f['debut'] . ' 00:00:00';
-            $params[] = (new \DateTimeImmutable((string) $f['fin']))->modify('+1 day')->format('Y-m-d') . ' 00:00:00';
+            $params[] = (new \DateTimeImmutable((string) $f['fin'], new \DateTimeZone('UTC')))
+                ->modify('+1 day')->format('Y-m-d H:i:s');
         }
         $source = 'commande o JOIN client c USING(id_client) WHERE ' . implode(' AND ', $where);
         $stmt = $this->db->prepare('SELECT COUNT(*) FROM ' . $source);

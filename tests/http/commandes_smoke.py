@@ -35,6 +35,63 @@ def order_state(db):
     )]
 
 
+def check_dashboard_totals(db, employee, manager, admin, check):
+    # Dates fixes pour distinguer les commandes créées de celles terminées sur la période.
+    fixtures = [
+        ('DEBUT', 1, 'terminee', '2027-04-09 23:59:59', '2027-04-10 00:00:00', None, [(2, 125), (3, 50)]),
+        ('TARD', 1, 'terminee', '2027-04-10 00:00:00', '2027-04-13 00:00:00', None, [(1, 600)]),
+        ('FIN', 3, 'terminee', '2027-04-12 23:59:59', '2027-04-12 23:59:59', None, [(4, 175)]),
+        ('ARCHIVE', 1, 'terminee', '2027-04-11 09:00:00', '2027-04-11 10:00:00', '2027-04-12 09:00:00', [(1, 800)]),
+        ('BROUILLON', 1, 'brouillon', '2027-04-12 09:00:00', None, None, [(1, 900)]),
+        ('CONFIRMEE', 3, 'confirmee', '2027-04-11 09:00:00', None, None, [(1, 1000)]),
+        ('ANNULEE', 2, 'annulee', '2027-04-11 09:00:00', None, None, [(1, 1100)]),
+        ('AVANT', 2, 'terminee', '2027-04-09 09:00:00', '2027-04-09 23:59:59', None, [(1, 1200)]),
+    ]
+    product = db.execute('SELECT id_produit FROM produit ORDER BY id_produit LIMIT 1').fetchone()[0]
+    with db:
+        for reference, owner, status, created, completed, archived, lines in fixtures:
+            order = db.execute(
+                'INSERT INTO commande(reference,id_client,id_createur,statut,date_creation,date_terminaison,date_suppression)'
+                ' VALUES (?,1,?,?,?,?,?)', ('DASH-' + reference, owner, status, created, completed, archived),
+            ).lastrowid
+            db.executemany(
+                'INSERT INTO ligne_commande(id_commande,id_produit,quantite,prix_unitaire_ariary) VALUES (?,?,?,?)',
+                [(order, product, quantity, price) for quantity, price in lines],
+            )
+
+    period = {'debut': ['2027-04-10'], 'fin': ['2027-04-12']}
+    query = 'debut=2027-04-10&fin=2027-04-12'
+    for client, role, status_counts, amount in (
+        (employee, 'EMPLOYE', {'brouillon': 1, 'confirmee': 0, 'terminee': 1, 'annulee': 0}, 400),
+        (manager, 'GESTIONNAIRE', {'brouillon': 1, 'confirmee': 1, 'terminee': 2, 'annulee': 1}, 1100),
+        (admin, 'ADMIN', {'brouillon': 1, 'confirmee': 1, 'terminee': 2, 'annulee': 1}, 1100),
+    ):
+        check(client.request('/?' + query).status == 200, f'{role} dashboard accepts comparison period')
+        dashboard = client.body
+        href, total = re.search(r'<dt>Commandes</dt><dd><a href="([^"]+)">(\d+)</a>', dashboard).groups()
+        status_links = re.search(r'<figcaption>Commandes par statut</figcaption>(.*?)</figure>', dashboard, re.S)[1]
+        counts = {'': (href, int(total))}
+        for href, status, count in re.findall(r'<a href="([^"]+)">(\w+) : (\d+)</a>', status_links):
+            counts[status] = (href, int(count))
+        check({status: count for status, (_, count) in counts.items()} ==
+              {'': sum(status_counts.values()), **status_counts}, f'{role} dashboard totals match the fixtures')
+        for status, (href, count) in counts.items():
+            url = html.unescape(href)
+            filters = period | ({'statut': [status]} if status else {})
+            check(parse_qs(urlsplit(url).query) == filters and client.request(url).status == 200
+                  and re.search(rf'<p>{count} commande\(s\)</p>', client.body)
+                  and 'DASH-ARCHIVE<' not in client.body,
+                  f'{role} linked list matches dashboard count for {status or "all statuses"}')
+        check(f'<dt>Montant des commandes terminées (ariary)</dt><dd>{amount}</dd>' in dashboard,
+              f'{role} sums historical line amounts only for visible orders completed during the period')
+        archives = client.request('/commandes?archives=1&statut=terminee&' + query)
+        if role == 'EMPLOYE':
+            check(archives.status == 403, 'Employee cannot list archived orders')
+        else:
+            check(archives.status == 200 and '<p>1 commande(s)</p>' in archives.body
+                  and 'DASH-ARCHIVE<' in archives.body, f'{role} finds the excluded order in archives only')
+
+
 def run(serve=False):
     checks = []
 
@@ -188,6 +245,7 @@ def run(serve=False):
                       and '<polyline points="60,130 280,130 500,130"' in manager.body
                       and '<time datetime="2000-02-29">2000-02-29</time></th><td>0</td>' in manager.body,
                       'Selected period shows an SVG line with zero orders and includes February 29')
+                check_dashboard_totals(db, employee, manager, admin, check)
                 # Associate a new ticket to an employee-visible order; the client is derived.
                 t = employee.request('/tickets/nouveau')
                 values = {key: field(t, key) for key in ('csrf_token', 'submission_token', 'version')}

@@ -246,6 +246,27 @@ final class CommandesTest extends TestCase
         self::assertSame(0, $jourVide['total']);
     }
 
+    public function testOrderListUsesSameUtcDateBoundsAsDashboard(): void
+    {
+        $this->db->exec("INSERT INTO commande(reference,id_client,id_createur,statut,date_creation) VALUES
+            ('DANS-PERIODE',1,1,'terminee','2011-12-29 23:59:59'),
+            ('HORS-PERIODE',1,1,'terminee','2011-12-30 00:00:00')");
+        $dashboard = new DashboardCommercial($this->db, new Role($this->db));
+        $periode = ['debut' => '2011-12-29', 'fin' => '2011-12-29'];
+        $timezone = date_default_timezone_get();
+        // Le 30 décembre 2011 a été sauté localement aux Samoa, mais existe en UTC.
+        date_default_timezone_set('Pacific/Apia');
+        try {
+            $indicateurs = $dashboard->indicateurs(1, $periode);
+            $liste = $this->commandes->liste(1, $periode + ['statut' => 'terminee']);
+            self::assertSame(1, $indicateurs['statuts']['terminee']);
+            self::assertSame($indicateurs['statuts']['terminee'], $liste['total']);
+            self::assertSame(['DANS-PERIODE'], array_column($liste['lignes'], 'reference'));
+        } finally {
+            date_default_timezone_set($timezone);
+        }
+    }
+
     public function testOrdersTodayExcludeArchivesAndRespectRoleScope(): void
     {
         $this->db->exec("INSERT INTO commande(reference,id_client,id_createur,statut,date_creation,date_suppression) VALUES
