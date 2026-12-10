@@ -19,16 +19,20 @@ function target() {
     };
 }
 
-function page(options = [{}]) {
+function page(options = [{}], navigationType = 'navigate') {
     const timers = new Map();
     const window = target();
+    window.performance = { getEntriesByType: () => [{ type: navigationType }] };
     let now = 0;
     let nextId = 0;
     const forms = options.map(option => {
-        const input = Object.assign(target(), { value: option.value || '' });
+        const input = Object.assign(target(), { value: option.value || '', defaultValue: option.value || '' });
         const form = Object.assign(target(), {
             method: option.method || 'get', input, requests: [], valid: true, attempts: 0,
             querySelector: () => option.missingInput ? null : input,
+            reset() {
+                if (!this.dispatch('reset').defaultPrevented) input.value = input.defaultValue;
+            },
             requestSubmit() {
                 this.attempts++;
                 if (this.valid && !this.dispatch('submit').defaultPrevented) this.requests.push(input.value);
@@ -145,6 +149,17 @@ test('reset and page navigation cancel stale pending searches', () => {
         p.input('suite');
         p.tick(300);
         assert.deepEqual(p.forms[0].requests, ['suite']);
+    }
+});
+
+test('history and reload display the server values after the browser restores stale fields', () => {
+    for (const [type, persisted] of [['back_forward', false], ['navigate', true], ['reload', false]]) {
+        const p = page([{ value: 'URL originale' }], type);
+        p.window.dispatch('pageshow', { persisted });
+        p.forms[0].input.value = 'dernière saisie restaurée';
+        p.tick(300);
+        assert.equal(p.forms[0].input.value, 'URL originale');
+        assert.equal(p.forms[0].attempts, 0);
     }
 });
 
