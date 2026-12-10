@@ -22,6 +22,14 @@ class HelpdeskMigrationTest extends TestCase
         ]));
     }
 
+    /** @return list<array<string,mixed>> */
+    private function rows(SimplePdo $db, string $sql): array
+    {
+        $stmt = $db->prepare($sql);
+        $stmt->execute();
+        return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
     private function migrate(SimplePdo $db): void
     {
         $command = new MigrateCommand([]);
@@ -74,15 +82,63 @@ class HelpdeskMigrationTest extends TestCase
         self::assertNull($tokens->trouver($reset, 'reset'));
     }
 
+    public function testSqlSnapshotMatchesMigrationsAndAcceptsDemoSeeds(): void
+    {
+        $actual = $this->database();
+        $migrated = $this->database();
+        $this->migrate($migrated);
+        $directory = dirname(__DIR__, 2) . '/database/';
+        foreach (['schema.sql', 'seed.sql', 'seed.sql'] as $file) {
+            $actual->exec((string) file_get_contents($directory . $file));
+        }
+        $query = "SELECT type, name, tbl_name, sql FROM sqlite_schema
+            WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name";
+        $expectedSchema = $this->rows($migrated, $query);
+        $actualSchema = $this->rows($actual, $query);
+        self::assertCount(count($expectedSchema), $actualSchema);
+        foreach ($expectedSchema as $index => $object) {
+            $actualObject = $actualSchema[$index];
+            self::assertSame($object['name'], $actualObject['name']);
+            $object['sql'] = preg_replace('/\s+/', '', (string) $object['sql']);
+            $actualObject['sql'] = preg_replace('/\s+/', '', (string) $actualObject['sql']);
+            self::assertSame($object, $actualObject);
+        }
+        foreach ([
+            'SELECT * FROM role ORDER BY id_role',
+            'SELECT * FROM categorie ORDER BY id_categorie',
+            'SELECT * FROM statut ORDER BY id_statut',
+            'SELECT * FROM priorite ORDER BY id_priorite',
+            'SELECT id, title, content FROM posts ORDER BY id',
+            'SELECT id, name FROM _migrations ORDER BY id',
+        ] as $sql) {
+            self::assertSame($this->rows($migrated, $sql), $this->rows($actual, $sql), $sql);
+        }
+        self::assertSame(0, (int) $actual->fetchField('SELECT COUNT(*) FROM utilisateur'));
+        self::assertSame(0, (int) $actual->fetchField('SELECT COUNT(*) FROM commande'));
+
+        for ($passage = 0; $passage < 2; $passage++) {
+            foreach (['seed_test.sql', 'seed_commerce_demo.sql'] as $file) {
+                $actual->exec((string) file_get_contents($directory . $file));
+            }
+        }
+        foreach ([
+            'utilisateur' => 3, 'ticket' => 26, 'historique_ticket' => 26, 'client' => 14,
+            'categorie_commerciale' => 5, 'produit' => 14, 'commande' => 0, 'changement_email' => 0,
+        ] as $table => $count) {
+            self::assertSame($count, (int) $actual->fetchField("SELECT COUNT(*) FROM $table"), $table);
+        }
+        self::assertSame(6, (int) $actual->fetchField("SELECT COUNT(*) FROM produit WHERE type='service' AND stock IS NULL"));
+        self::assertSame(8, (int) $actual->fetchField("SELECT COUNT(*) FROM produit WHERE type='produit' AND stock >= 0"));
+        self::assertSame([['integrity_check' => 'ok']], $this->rows($actual, 'PRAGMA integrity_check'));
+        self::assertSame([], $this->rows($actual, 'PRAGMA foreign_key_check'));
+    }
+
     public function testExistingSchemaAndDataSurviveAndMissingTableIsRecreated(): void
     {
         $db = $this->database();
-        $schema = file_get_contents(dirname(__DIR__, 2) . '/database/schema.sql');
-        $seed = file_get_contents(dirname(__DIR__, 2) . '/database/seed.sql');
+        $schema = file_get_contents(dirname(__DIR__, 2) . '/migrations/20261205000000_create_helpdesk.sql');
         self::assertIsString($schema);
-        self::assertIsString($seed);
         $db->exec($schema);
-        $db->exec($seed);
         $password = bin2hex(random_bytes(16));
         (new Utilisateur($db))->create('Existing', 'User', 'existing@example.com', $password);
         $statement = $db->query('SELECT * FROM utilisateur');

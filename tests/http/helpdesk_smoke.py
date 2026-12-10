@@ -184,8 +184,7 @@ def run(serve=False, mailpit_url=None):
         env = os.environ.copy()
         env.update(DB_DRIVER='sqlite', DB_SQLITE_PATH=str(work / 'helpdesk.sqlite'), APP_DEBUG='false', SESSION_SAVE_PATH=str(work / 'sessions'), SESSION_PREFIX='mission_', TWIG_CACHE_PATH=str(work / 'twig-cache'))
         db = sqlite3.connect(work / 'helpdesk.sqlite')
-        db.executescript((ROOT / 'database/schema.sql').read_text())
-        db.executescript((ROOT / 'database/seed.sql').read_text())
+        db.executescript((ROOT / 'migrations/20261205000000_create_helpdesk.sql').read_text())
         password = secrets.token_urlsafe(18)
         hashed = subprocess.check_output(['php', '-r', 'echo password_hash($argv[1], PASSWORD_DEFAULT);', password], cwd=ROOT, text=True)
         for identifier, role in [(1, 1), (2, 2), (3, 2)]:

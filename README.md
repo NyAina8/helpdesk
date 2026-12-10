@@ -165,6 +165,16 @@ Ouvrir [HelpDesk](http://localhost:8000). Pour arrêter le serveur que vous avez
 
 Les migrations installent le schéma et les valeurs de référence, sans créer de compte. S’inscrire puis ouvrir le lien reçu dans Mailpit. Un administrateur de démonstration peut être chargé par l’étape facultative ci-dessous.
 
+Pour créer une base SQLite neuve à partir de l’instantané SQL, choisir un chemin encore inutilisé et charger les deux fichiers dans cet ordre.
+
+```bash
+test ! -e database/installation-sql.sqlite &&
+    sqlite3 -bail database/installation-sql.sqlite < database/schema.sql &&
+    sqlite3 -bail database/installation-sql.sqlite < database/seed.sql
+```
+
+L’instantané inscrit les migrations qu’il contient dans `_migrations`. Utiliser `DB_SQLITE_PATH=database/installation-sql.sqlite composer start` pour démarrer avec cette base et `DB_SQLITE_PATH=database/installation-sql.sqlite php runway migrate` pour y appliquer les futures migrations.
+
 ## Reprendre une ancienne base sans perdre les données
 
 1. Identifier la base contenant réellement les utilisateurs, tickets et historiques. L’ancien chemin des besoins 1 à 5 est `database/helpdesk.sqlite` ; certaines installations ont ensuite utilisé `database.sqlite`.
@@ -225,7 +235,7 @@ Les adresses de développement réservées sont :
 
 Les seeds installent des hachages de démonstration pour une base dédiée. Utiliser **Mot de passe oublié** avec Mailpit pour définir un mot de passe local unique. Le test HTTP commercial génère un mot de passe à chaque exécution et remplace les hachages des trois comptes de test uniquement dans sa base temporaire. Les seeds préservent les comptes existants portant ces adresses.
 
-Le premier seed ajoute les tickets et leurs événements. Le second ajoute les fiches commerciales fictives et un compte gestionnaire utilisant le hash du compte employé de démonstration. Les référentiels obligatoires et les rôles viennent de Runway. Le fichier `database/schema.sql` reste un schéma historique de départ pour tester les mises à niveau. Runway est la procédure d’installation et de mise à niveau officielle.
+Le premier seed ajoute les tickets et leurs événements. Le second ajoute les fiches commerciales fictives et un compte gestionnaire utilisant le hash du compte employé de démonstration. Ces scripts fonctionnent aussi sur une base neuve initialisée avec `schema.sql` et `seed.sql`. La commande `php tools/demo_commandes.php --nouvelle-base /chemin/demo-commandes.sqlite` crée une base séparée avec des exemples de commandes.
 
 ## Tests et vérifications
 
