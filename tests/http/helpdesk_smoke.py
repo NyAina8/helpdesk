@@ -78,15 +78,16 @@ class Client:
 
 def mailpit_auth(base, mailpit_url, check):
     recipient = 'smoke-' + secrets.token_hex(8) + '@example.test'
+    new_address = 'change-' + secrets.token_hex(8) + '@example.test'
     password = secrets.token_urlsafe(18)
     client = Client(base)
     captured = set()
-    def messages():
+    def messages(address=recipient):
         with urllib.request.urlopen(mailpit_url.rstrip('/') + '/api/v1/messages', timeout=5) as response:
-            return [message for message in json.load(response)['messages'] if any(item['Address'] == recipient for item in message.get('To', []))]
-    def link(path):
+            return [message for message in json.load(response)['messages'] if any(item['Address'] == address for item in message.get('To', []))]
+    def link(path, address=recipient):
         for attempt in range(50):
-            for message in messages():
+            for message in messages(address):
                 captured.add(message['ID'])
                 with urllib.request.urlopen(mailpit_url.rstrip('/') + '/api/v1/message/' + message['ID'], timeout=5) as response:
                     text = json.load(response)['Text']
@@ -122,13 +123,41 @@ def mailpit_auth(base, mailpit_url, check):
         check('Lien invalide ou expiré.' in client.request(reset.path + '?' + reset.query).body, 'Reset token is single-use')
         client.login(recipient, new_password)
         check(client.request('/profil').status == 200, 'New password authenticates verified account')
+
+        change = {'action': 'email', 'csrf_token': client.field('csrf_token'), 'nouvel_email': new_address,
+                  'mot_de_passe_actuel': new_password, 'id_role': '1', 'id_utilisateur': '1'}
+        check(client.request('/profil', {**change, 'csrf_token': 'bad'}).status == 403, 'Email change requires CSRF')
+        check(client.request('/profil', {**change, 'mot_de_passe_actuel': 'wrong'}).status == 422, 'Email change requires current password')
+        check(client.request('/profil', {**change, 'nouvel_email': 'invalide'}).status == 422, 'Email change validates format')
+        check(client.request('/profil', {**change, 'nouvel_email': 'USER1@EXAMPLE.TEST'}).status == 409, 'Email change rejects a duplicate regardless of case')
+        check(not messages(new_address), 'Invalid email changes send no confirmation')
+        check(client.request('/profil', change).status == 303, 'Profile requests new email confirmation')
+        confirm = link('/profil/confirmer-email', new_address)
+        confirmation_url = confirm.path + '?' + confirm.query
+        check(confirm.netloc == urllib.parse.urlsplit(base).netloc, 'New address receives confirmation URL from configured origin')
+        check(Client(base).request(confirmation_url).status == 303, 'Confirmation link requires an authenticated account')
+        check(client.request(confirmation_url).status == 200 and new_address in client.body, 'GET renders the confirmation form')
+        confirmation = {'csrf_token': client.field('csrf_token'), 'token': client.field('token')}
+        check(recipient in client.request('/profil').body and Client(base).login(recipient, new_password).status == 303,
+              'Opening the link preserves the old address and login')
+        check(client.request(confirm.path, {**confirmation, 'csrf_token': 'bad'}).status == 403, 'Confirmation POST requires CSRF')
+        check(client.request(confirm.path, confirmation).status == 303, 'Authenticated confirmation activates the new address')
+        check(new_address in client.request('/profil').body and 'Rôle (non modifiable) : EMPLOYE' in client.body
+              and client.request('/utilisateurs').status == 403, 'Confirmation updates only the account email and keeps the employee role')
+        check(client.request(confirmation_url).status == 422, 'Confirmed email link cannot be reused')
+        former = Client(base)
+        former.request('/login')
+        check(former.request('/login', {'csrf_token': former.field('csrf_token'), 'email': recipient,
+                                       'mot_de_passe': new_password}).status == 200
+              and 'Identifiants incorrects.' in former.body, 'Old address can no longer sign in')
+        check(Client(base).login(new_address, new_password).request('/profil').status == 200, 'New address signs in without a separate verification')
     finally:
-        captured.update(message['ID'] for message in messages())
+        captured.update(message['ID'] for message in messages() + messages(new_address))
         if captured:
             request = urllib.request.Request(mailpit_url.rstrip('/') + '/api/v1/messages', data=json.dumps({'IDs': sorted(captured)}).encode(), headers={'Content-Type': 'application/json'}, method='DELETE')
             with urllib.request.urlopen(request, timeout=5) as response:
                 response.read()
-            check(not messages(), 'Only test Mailpit messages removed')
+            check(not messages() and not messages(new_address), 'Only test Mailpit messages removed')
 
 
 def historical_rows(db):

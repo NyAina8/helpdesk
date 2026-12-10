@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Utils\ChangementEmail;
 use App\Utils\Config;
 use App\Utils\Csrf;
 use App\Utils\Profile;
@@ -19,7 +20,8 @@ class ProfileController
         private Profile $profiles,
         private Environment $twig,
         private Csrf $csrf,
-        private Config $config
+        private Config $config,
+        private ChangementEmail $changementEmail
     ) {}
 
     private function userId(): ?int
@@ -97,6 +99,9 @@ class ProfileController
                 $this->session->regenerate(true);
                 $this->session->delete('csrf_token');
                 $notice = 'password';
+            } elseif ($action === 'email') {
+                $this->changementEmail->demander($id, $this->input('nouvel_email'), $this->input('mot_de_passe_actuel'));
+                $notice = 'email_pending';
             } elseif ($action === 'profile') {
                 $this->profiles->save($id, $this->input('nom'), $this->input('prenom'), $this->input('langue'), $this->input('notifications') === '1');
                 $profile = $this->profiles->get($id);
@@ -114,6 +119,45 @@ class ProfileController
             return;
         }
         $this->session->set('profile_notice', $notice);
+        $this->app->redirect($this->config->baseUrl() . 'profil', 303);
+    }
+
+    public function confirmationEmail(): void
+    {
+        $id = $this->userId();
+        if ($id === null) {
+            return;
+        }
+        $request = $this->app->request();
+        $post = $request->method === 'POST';
+        if ($post && !$this->csrf->verifier($this->input('csrf_token'))) {
+            $this->app->halt(403, 'Requête non autorisée.');
+            return;
+        }
+        $token = $post ? $this->input('token') : $request->query['token'];
+        $token = is_string($token) ? $token : '';
+        $this->app->response()->header('Cache-Control', 'no-store');
+        $this->app->response()->header('Referrer-Policy', 'no-referrer');
+        try {
+            if (!$post) {
+                $email = $this->changementEmail->adresseAConfirmer($id, $token);
+                $this->app->response()->write($this->twig->render('confirmer_email_profil.twig', [
+                    'email' => $email, 'token' => $token, 'csrf_token' => $this->csrf->token(),
+                ]));
+                return;
+            }
+            $email = $this->changementEmail->confirmer($id, $token);
+        } catch (\DomainException $error) {
+            $this->app->response()->status($error->getCode());
+            $this->render($id, $error->getMessage());
+            return;
+        }
+        $user = $this->session->get('utilisateur');
+        $user['email'] = $email;
+        $this->session->set('utilisateur', $user);
+        $this->session->regenerate(true);
+        $this->session->delete('csrf_token');
+        $this->session->set('profile_notice', 'email_confirmed');
         $this->app->redirect($this->config->baseUrl() . 'profil', 303);
     }
 }

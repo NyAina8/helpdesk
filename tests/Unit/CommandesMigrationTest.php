@@ -16,9 +16,13 @@ final class CommandesMigrationTest extends TestCase
     {
         $db = DatabaseFactory::create(new Config(['database' => ['driver' => 'sqlite', 'file_path' => ':memory:']]));
         $racine = dirname(__DIR__, 2);
+        $migration = $racine . '/migrations/20261209000000_commandes.sql';
         $fichiers = MigrateCommand::listMigrationFiles($racine . '/migrations', 'sqlite');
-        $dernier = array_pop($fichiers);
+        self::assertContains($migration, $fichiers);
         foreach ($fichiers as $fichier) {
+            if ($fichier === $migration) {
+                break;
+            }
             $db->exec((string) file_get_contents($fichier));
         }
         $db->exec((string) file_get_contents($racine . '/database/seed_test.sql'));
@@ -31,8 +35,7 @@ final class CommandesMigrationTest extends TestCase
             $stmt->execute();
             $avant[$table] = $stmt->fetchAll(PDO::FETCH_ASSOC);
         }
-        self::assertIsString($dernier);
-        $db->exec((string) file_get_contents($dernier));
+        $db->exec((string) file_get_contents($migration));
         foreach ($avant as $table => $lignes) {
             if ($lignes === []) {
                 continue;

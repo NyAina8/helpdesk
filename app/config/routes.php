@@ -96,6 +96,8 @@ $router->group('', function (Router $router) {
         $router->post('/notifications/@id:[0-9]+/lire', [\App\Controller\NotificationController::class, 'read']);
         $router->get('/profil', [ProfileController::class, 'index']);
         $router->post('/profil', [ProfileController::class, 'save']);
+        $router->get('/profil/confirmer-email', [ProfileController::class, 'confirmationEmail']);
+        $router->post('/profil/confirmer-email', [ProfileController::class, 'confirmationEmail']);
 
         $router->post('/logout', [AuthController::class, 'logout']);
 

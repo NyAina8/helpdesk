@@ -7,7 +7,9 @@
 <h1>{{ t('Profil et paramètres') }}</h1>
 {% if error %}<p role="alert"><strong>{{ t('Erreur :') }}</strong> {{ t(error) }}</p>{% endif %}
 {% if notice == 'password' %}<p role="status"><strong>{{ t('Succès :') }}</strong> {{ t('Mot de passe modifié.') }}</p>
-{% elseif notice == 'profile' %}<p role="status"><strong>{{ t('Succès :') }}</strong> {{ t('Profil et préférences enregistrés.') }}</p>{% endif %}
+{% elseif notice == 'profile' %}<p role="status"><strong>{{ t('Succès :') }}</strong> {{ t('Profil et préférences enregistrés.') }}</p>
+{% elseif notice == 'email_pending' %}<p role="status">{{ t('Lien envoyé à la nouvelle adresse. Votre adresse actuelle reste active jusqu’à la confirmation.') }}</p>
+{% elseif notice == 'email_confirmed' %}<p role="status">{{ t('Votre nouvelle adresse e-mail est confirmée.') }}</p>{% endif %}
 <form action="{{ base_url }}profil" method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="action" value="profile">
@@ -16,7 +18,6 @@
         <p><label>{{ t('Nom') }} <input id="nom" name="nom" {% if field_errors.nom|default('') %}aria-invalid="true" aria-describedby="error-nom"{% endif %} value="{{ profile.nom }}" required minlength="2" maxlength="100" autocomplete="family-name"></label>{% if field_errors.nom|default('') %} <span id="error-nom">{{ t(field_errors.nom) }}</span>{% endif %}</p>
         <p><label>{{ t('Prénom') }} <input id="prenom" name="prenom" {% if field_errors.prenom|default('') %}aria-invalid="true" aria-describedby="error-prenom"{% endif %} value="{{ profile.prenom }}" required minlength="2" maxlength="100" autocomplete="given-name"></label>{% if field_errors.prenom|default('') %} <span id="error-prenom">{{ t(field_errors.prenom) }}</span>{% endif %}</p>
         <p>{{ t('E-mail') }} : {{ profile.email }}</p>
-        <p>{{ t('Votre e-mail est en lecture seule ici. Sa modification nécessite une procédure de vérification.') }}</p>
         <p>{{ t('Rôle (non modifiable)') }} : {{ t(profile.role) }}</p>
     </fieldset>
     <fieldset>
@@ -33,6 +34,16 @@
     </fieldset>
     <button type="submit">{{ t('Enregistrer le profil et les préférences') }}</button>
     <a href="{{ base_url }}profil">{{ t('Annuler') }}</a>
+</form>
+<form action="{{ base_url }}profil" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="action" value="email">
+    <fieldset>
+        <legend>{{ t('Changement d’adresse e-mail') }}</legend>
+        <p><label>{{ t('Nouvelle adresse e-mail') }} <input type="email" name="nouvel_email" autocomplete="email" maxlength="254" required></label></p>
+        <p><label>{{ t('Mot de passe actuel') }} <input type="password" name="mot_de_passe_actuel" autocomplete="current-password" required></label></p>
+        <button type="submit">{{ t('Envoyer le lien de confirmation') }}</button>
+    </fieldset>
 </form>
 <form action="{{ base_url }}profil" method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

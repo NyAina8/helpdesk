@@ -1,0 +1,13 @@
+{% extends 'layout.twig' %}
+{% block title %}{{ t('Confirmer la nouvelle adresse e-mail') }} — HelpDesk{% endblock %}
+{% block styles %}{% endblock %}
+{% block body %}
+<h1>{{ t('Confirmer la nouvelle adresse e-mail') }}</h1>
+<p>{{ t('Nouvelle adresse e-mail') }} : {{ email }}</p>
+<form action="{{ base_url }}profil/confirmer-email" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="token" value="{{ token }}">
+    <button type="submit">{{ t('Confirmer la nouvelle adresse e-mail') }}</button>
+    <a href="{{ base_url }}profil">{{ t('Annuler') }}</a>
+</form>
+{% endblock %}

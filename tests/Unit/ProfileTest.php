@@ -8,10 +8,13 @@ use App\Command\MigrateCommand;
 use App\Controller\ProfileController;
 use App\Middleware\AuthMiddleware;
 use App\Middleware\CsrfMiddleware;
+use App\Utils\ChangementEmail;
 use App\Utils\Config;
 use App\Utils\Csrf;
 use App\Utils\DatabaseFactory;
+use App\Utils\Mailer;
 use App\Utils\Profile;
+use App\Utils\TransactionSqlite;
 use App\Model\Jeton;
 use flight\database\SimplePdo;
 use flight\Engine;
@@ -32,6 +35,8 @@ class ProfileTest extends TestCase
     private int $status = 200;
     private string $redirect = '';
     private int $regenerations = 0;
+    private ChangementEmail $changementEmail;
+    private string $token = '';
 
     protected function setUp(): void
     {
@@ -46,6 +51,15 @@ class ProfileTest extends TestCase
         $stmt->execute([2, 'Employee', 'Test', 'user@example.test', password_hash('old-password', PASSWORD_DEFAULT)]);
         $stmt->execute([3, 'Other', 'Test', 'other@example.test', password_hash('other-password', PASSWORD_DEFAULT)]);
         $this->profiles = new Profile($this->db);
+        $mailer = $this->createMock(Mailer::class);
+        $mailer->method('envoyer')->willReturnCallback(function (string $recipient, string $subject, string $message): void {
+            self::assertStringContainsString('/profil/confirmer-email?token=', $message);
+            self::assertMatchesRegularExpression('/[a-f0-9]{64}$/', $message);
+            $this->token = substr($message, -64);
+        });
+        $this->changementEmail = new ChangementEmail(
+            $this->db, new TransactionSqlite($this->db), $mailer, new Config([])
+        );
         $this->app = new Engine();
         $this->sessionData = ['utilisateur' => ['id' => 2, 'nom' => 'Employee', 'prenom' => 'Test', 'id_role' => 2, 'email' => 'user@example.test']];
     }
@@ -83,7 +97,7 @@ class ProfileTest extends TestCase
         $csrf = $this->createMock(Csrf::class);
         $csrf->method('token')->willReturn('valid');
         $csrf->method('verifier')->willReturnCallback(fn (string $token): bool => $token === 'valid');
-        return new ProfileController($this->app, $session, $this->profiles, $twig, $csrf, new Config(['app' => ['base_url' => '/helpdesk/']]));
+        return new ProfileController($this->app, $session, $this->profiles, $twig, $csrf, new Config(['app' => ['base_url' => '/helpdesk/']]), $this->changementEmail);
     }
 
     public function testDefaultsAndProfileContainNoPassword(): void
@@ -98,6 +112,7 @@ class ProfileTest extends TestCase
         self::assertStringContainsString('Ancien mot de passe', $html);
         self::assertStringNotContainsString('<style', $html);
         self::assertStringNotContainsString('name="email"', $html);
+        self::assertStringContainsString('name="nouvel_email"', $html);
         self::assertStringNotContainsString('name="id_role"', $html);
     }
 
@@ -190,10 +205,61 @@ class ProfileTest extends TestCase
         $session = $this->createMock(Session::class);
         require dirname(__DIR__, 2) . '/app/config/routes.php';
         $routes = array_filter($router->getRoutes(), static fn (\flight\net\Route $route): bool => is_array($route->callback) && $route->callback[0] === ProfileController::class);
-        self::assertCount(2, $routes);
+        self::assertCount(4, $routes);
         foreach ($routes as $route) {
             self::assertContains(AuthMiddleware::class, $route->middleware);
             self::assertContains(CsrfMiddleware::class, $route->middleware);
+        }
+    }
+
+    public function testEmailConfirmationRechecksUniquenessAndRevokesOldRecoveryLinks(): void
+    {
+        $reset = (new Jeton($this->db))->creer(2, 'reset');
+        $this->changementEmail->demander(2, ' New@Example.test ', 'old-password');
+        self::assertSame('user@example.test', $this->profiles->get(2)['email']);
+        $this->refuseEmail(422, fn () => $this->changementEmail->confirmer(3, $this->token));
+        self::assertSame(hash('sha256', $this->token), $this->db->fetchField('SELECT token FROM changement_email'));
+        $this->db->exec("UPDATE utilisateur SET email='new@example.test' WHERE id_utilisateur=3");
+        $this->refuseEmail(409, fn () => $this->changementEmail->confirmer(2, $this->token));
+        self::assertSame('user@example.test', $this->profiles->get(2)['email']);
+        $this->db->exec("UPDATE utilisateur SET email='other@example.test' WHERE id_utilisateur=3");
+        self::assertSame('new@example.test', $this->changementEmail->confirmer(2, $this->token));
+        self::assertSame('EMPLOYE', $this->profiles->get(2)['role']);
+        self::assertNull((new Jeton($this->db))->trouver($reset, 'reset'));
+        $this->refuseEmail(422, fn () => $this->changementEmail->confirmer(2, $this->token));
+    }
+
+    public function testEmailTokensAreReplacedExpiredAndInvalidatedByPasswordChange(): void
+    {
+        $this->changementEmail->demander(2, 'first@example.test', 'old-password');
+        $first = $this->token;
+        $this->changementEmail->demander(2, 'second@example.test', 'old-password');
+        $this->refuseEmail(422, fn () => $this->changementEmail->confirmer(2, $first));
+        $this->db->exec('UPDATE changement_email SET date_expiration=0');
+        $this->refuseEmail(422, fn () => $this->changementEmail->confirmer(2, $this->token));
+        $this->changementEmail->demander(2, 'third@example.test', 'old-password');
+        $this->profiles->changePassword(2, 'old-password', 'new-password', 'new-password');
+        $this->refuseEmail(422, fn () => $this->changementEmail->confirmer(2, $this->token));
+        self::assertSame('user@example.test', $this->profiles->get(2)['email']);
+    }
+
+    public function testFailedMailLeavesCurrentAddressAndClearsUnsentToken(): void
+    {
+        $mailer = $this->createMock(Mailer::class);
+        $mailer->method('envoyer')->willThrowException(new \PHPMailer\PHPMailer\Exception('Test SMTP'));
+        $service = new ChangementEmail($this->db, new TransactionSqlite($this->db), $mailer, new Config([]));
+        $this->refuseEmail(503, fn () => $service->demander(2, 'new@example.test', 'old-password'));
+        self::assertSame('user@example.test', $this->profiles->get(2)['email']);
+        self::assertSame(0, (int) $this->db->fetchField('SELECT COUNT(*) FROM changement_email'));
+    }
+
+    private function refuseEmail(int $code, callable $operation): void
+    {
+        try {
+            $operation();
+            self::fail('Le changement d’adresse devait être refusé.');
+        } catch (\DomainException $error) {
+            self::assertSame($code, $error->getCode());
         }
     }
 }
