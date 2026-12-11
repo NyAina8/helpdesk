@@ -4,18 +4,24 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}HelpDesk{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ base_url }}img/helpdesk-mark.svg">
+    <link rel="stylesheet" href="{{ base_url }}css/helpdesk.css">
     {% block styles %}{% endblock %}
     {% block head %}{% endblock %}
 </head>
-<body>
+<body class="app-body">
+    <a class="skip-link" href="#main-content">{{ t('Aller au contenu') }}</a>
     {% block header %}{% include 'partials/navigation.twig' %}{% endblock %}
-    <main>
+    <main class="app-main" id="main-content" tabindex="-1">
+        <div class="workspace-bar"><p>HelpDesk / {{ t('Espace de travail') }}</p><a href="{{ base_url }}profil">{{ t('Mon espace') }} ↗</a></div>
         {% include 'partials/feedback.twig' %}
         {% block breadcrumb %}
         <nav aria-label="{{ t('Fil d’Ariane') }}"><a href="{{ base_url }}">{{ t('Accueil') }}</a> &gt; {{ block('title') }}</nav>
         {% endblock %}
         {% block body %}{% endblock %}
     </main>
+    <footer class="site-footer">{{ t('HelpDesk — Assistance informatique') }}</footer>
+    <script nonce="{{ csp_nonce|default('') }}" src="{{ base_url }}js/ui.js" defer></script>
     <script nonce="{{ csp_nonce|default('') }}" src="{{ base_url }}js/feedback.js" defer></script>
     <script nonce="{{ csp_nonce|default('') }}" src="{{ base_url }}js/search.js" defer></script>
 </body>

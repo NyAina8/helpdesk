@@ -23,13 +23,13 @@
     </svg>
     <details>
         <summary>{{ t('Détail quotidien des commandes') }}</summary>
-        <table>
+        <div class="table-region" role="region" tabindex="0" aria-label="{{ t('Tableau défilant') }}"><table>
             <thead><tr><th scope="col">{{ t('Date') }}</th><th scope="col">{{ t('Commandes') }}</th></tr></thead>
             <tbody>
                 {% for jour, nombre in serie %}
                     <tr><th scope="row"><time datetime="{{ jour }}">{{ jour }}</time></th><td>{{ nombre }}</td></tr>
                 {% endfor %}
             </tbody>
-        </table>
+        </table></div>
     </details>
 </figure>

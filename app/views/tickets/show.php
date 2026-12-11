@@ -81,7 +81,7 @@ require __DIR__ . '/../layouts/header.php';
 
     <?php else: ?>
 
-        <table border="1">
+        <div class="table-region" role="region" tabindex="0" aria-label="<?= htmlspecialchars($translate('Tableau défilant')) ?>"><table>
 
             <thead>
                 <tr>
@@ -113,7 +113,7 @@ require __DIR__ . '/../layouts/header.php';
 
             </tbody>
 
-        </table>
+        </table></div>
 
     <?php endif; ?>
 

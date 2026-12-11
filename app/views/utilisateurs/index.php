@@ -16,7 +16,7 @@ $urlListe = (string) ($urlListe ?? '/utilisateurs');
 <p role="status"><?= htmlspecialchars($translate('Aucun utilisateur à afficher.')) ?></p>
 <p><a href="/"><?= htmlspecialchars($translate('Retour au tableau de bord')) ?></a></p>
 <?php else: ?>
-<table border="1">
+<div class="table-region" role="region" tabindex="0" aria-label="<?= htmlspecialchars($translate('Tableau défilant')) ?>"><table>
     <thead>
         <tr>
             <th>ID</th>
@@ -40,7 +40,7 @@ $urlListe = (string) ($urlListe ?? '/utilisateurs');
             </tr>
         <?php endforeach; ?>
     </tbody>
-</table>
+</table></div>
 <?php endif; ?>
 
 <p><?= (int) $total ?> <?= htmlspecialchars($translate('utilisateur(s).')) ?></p>

@@ -86,8 +86,14 @@ async function until(fn, label) {
     };
     const submit = values => evaluate('(() => { const form=document.querySelector("form[data-network-form]"); const values=' + JSON.stringify(values) + '; for(const [key,value] of Object.entries(values)) form.elements.namedItem(key).value=value; form.requestSubmit(); })()');
     const retry = () => evaluate('document.querySelector("[data-network-retry]").click()');
+    const capture = async name => {
+        if (process.env.UI_CAPTURE !== '1') return;
+        const shot = await cdp('Page.captureScreenshot', { format: 'png' });
+        fs.writeFileSync(path.join(ROOT, 'docs/maquettes/' + name + '-390.png'), Buffer.from(shot.data, 'base64'));
+    };
     const offline = value => cdp('Network.emulateNetworkConditions', { offline: value, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     await cdp('Page.enable'); await cdp('Network.enable');
+    if (process.env.UI_MOBILE === '1') await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await cdp('Network.setBlockedURLs', { urls: ['*favicon.ico'] });
     await navigate('/login');
     await evaluate('document.querySelector("[name=email]").value="network@example.test"; document.querySelector("[name=mot_de_passe]").value=' + JSON.stringify(password) + '; document.querySelector("form").requestSubmit()');
@@ -106,6 +112,7 @@ async function until(fn, label) {
             await submit(fixture.values);
             await until(() => evaluate('document.body.innerText.includes("hors ligne")'), 'offline notice');
             check(count(fixture.table) === before, 'Offline submission sends no operation');
+            await capture('etat-hors-ligne');
             check(await evaluate('document.querySelector("[name=titre]").value === "Réseau test"'), 'Offline entries remain in the form');
             await offline(false);
             await until(() => evaluate('document.body.innerText.includes("Connexion disponible")'), 'online notice');
@@ -115,6 +122,10 @@ async function until(fn, label) {
         } else { dropPath = fixture.route; await submit(fixture.values); }
         await until(() => evaluate('document.body.innerText.includes("Aucune réponse reçue")'), 'lost response: ' + fixture.route);
         check(count(fixture.table) === before + 1, fixture.table + ': server committed before response was cut');
+        if (fixture.table === 'ticket') {
+            await evaluate('document.querySelector("[data-form-feedback]").scrollIntoView({block:"end"})');
+            await capture('etat-reponse-perdue');
+        }
         check(await evaluate('location.pathname === ' + JSON.stringify(fixture.route) + ' && !!document.querySelector("[data-network-retry]")'), fixture.table + ': retained page with explicit retry');
         check(await evaluate('(() => { const values=' + JSON.stringify(fixture.values) + '; return Object.entries(values).every(([k,v])=>document.querySelector("form[data-network-form]").elements.namedItem(k).value===v); })()'), fixture.table + ': exact entries preserved after lost response');
         await retry();
@@ -122,6 +133,7 @@ async function until(fn, label) {
         check(count(fixture.table) === before + 1 && count(fixture.receipt) === receipts + 1, fixture.table + ': retry creates no duplicate and uses one receipt');
         if (fixture.table === 'ticket') {
             check(count('historique_ticket') === 1, 'Ticket retry does not duplicate history');
+            await capture('etat-succes');
             await evaluate('history.back()');
             await until(() => evaluate('location.pathname === "/tickets/nouveau" && document.readyState === "complete" && !!document.querySelector("[name=titre]")'), 'back to form');
             check(await evaluate('!document.querySelector("[name=titre]").disabled'), 'Back navigation does not restore a locked form');

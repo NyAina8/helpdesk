@@ -16,9 +16,9 @@
 <input type="hidden" name="archives" value="{{ filtres.archives }}"><button>{{ t('Filtrer') }}</button>
 </form>
 <p>{{ resultat.total }} {{ t('commande(s)') }}</p>
-<table><thead><tr>{% for s in ['Référence', 'Client', 'Date de création', 'Statut', 'Montant (ariary)'] %}<th>{{ t(s) }}</th>{% endfor %}</tr></thead><tbody>
+<div class="table-region" role="region" tabindex="0" aria-label="{{ t('Tableau défilant') }}"><table><thead><tr>{% for s in ['Référence', 'Client', 'Date de création', 'Statut', 'Montant (ariary)'] %}<th>{{ t(s) }}</th>{% endfor %}</tr></thead><tbody>
 {% for o in resultat.lignes %}<tr><td><a href="{{ base_url }}commandes/{{ o.id_commande }}?{{ contexte }}">{{ o.reference }}</a></td><td>{{ o.client }}</td><td>{{ o.date_creation }}</td><td>{{ t(o.statut) }}</td><td>{{ o.montant }}</td></tr>{% else %}<tr><td colspan="5">{{ t('Aucune commande.') }}</td></tr>{% endfor %}
-</tbody></table>
+</tbody></table></div>
 <nav aria-label="{{ t('Pagination') }}">{{ resultat.page }} / {{ resultat.pages }}
 {% if resultat.page > 1 %}<a href="?{{ filtres|merge({page: resultat.page - 1})|url_encode }}">{{ t('Précédent') }}</a>{% endif %}
 {% if resultat.page < resultat.pages %}<a href="?{{ filtres|merge({page: resultat.page + 1})|url_encode }}">{{ t('Suivant') }}</a>{% endif %}</nav>

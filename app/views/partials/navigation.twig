@@ -1,25 +1,35 @@
-<header>
-    <strong>HelpDesk</strong>
-    <nav aria-label="{{ t('Navigation principale') }}">
-        <a href="{{ base_url }}">{{ t('Tableau de bord') }}</a>
-        <a href="{{ base_url }}tickets">{{ t('Tickets') }}</a>
-        <a href="{{ base_url }}tickets/nouveau">{{ t('Créer un ticket') }}</a>
-        <a href="{{ base_url }}commandes">{{ t('Commandes') }}</a>
-        <a href="{{ base_url }}clients">{{ t('Clients') }}</a>
-        <a href="{{ base_url }}categories-commerciales">{{ t('Catégories commerciales') }}</a>
-        <a href="{{ base_url }}produits">{{ t('Produits et services') }}</a>
-        <a href="{{ base_url }}profil">{{ t('Profil et paramètres') }}</a>
-        <a href="{{ base_url }}notifications">{{ t('Notifications') }} ({{ unread_notifications|default(0) }})</a>
-        {% if current_manager|default(false) %}<a href="{{ base_url }}journal-commercial">{{ t('Journal commercial') }}</a>{% endif %}
-        {% if estAdmin|default(current_admin|default(false)) %}
-            <a href="{{ base_url }}utilisateurs">{{ t('Utilisateurs') }}</a>
-            <a href="{{ base_url }}corbeille">{{ t('Corbeille') }}</a>
-            <a href="{{ base_url }}journal-suppressions">{{ t('Journal des suppressions') }}</a>
-            <a href="{{ base_url }}admin/journal">{{ t('Journal des actions sensibles') }}</a>
-        {% endif %}
-    </nav>
-    <form action="{{ base_url }}logout" method="post">
+<header class="app-header">
+    <a class="brand" href="{{ base_url }}"><img src="{{ base_url }}img/helpdesk-mark.svg" width="42" height="42" alt=""><span><strong>HelpDesk</strong><small>{{ t('Maintenance & services') }}</small></span></a>
+    <details class="navigation-menu" open>
+        <summary>{{ t('Menu de navigation') }}</summary>
+        <nav class="app-nav" aria-label="{{ t('Navigation principale') }}">
+            <a href="{{ base_url }}"><span class="nav-icon" aria-hidden="true">▦</span>{{ t('Tableau de bord') }}</a>
+            <p class="nav-heading">{{ t('Gestion commerciale') }}</p>
+            <a href="{{ base_url }}clients"><span class="nav-icon" aria-hidden="true">◎</span>{{ t('Clients') }}</a>
+            <a href="{{ base_url }}produits"><span class="nav-icon" aria-hidden="true">◇</span>{{ t('Produits et services') }}</a>
+            <a href="{{ base_url }}commandes"><span class="nav-icon" aria-hidden="true">≡</span>{{ t('Commandes') }}</a>
+            <a href="{{ base_url }}categories-commerciales"><span class="nav-icon" aria-hidden="true">⊞</span>{{ t('Catégories commerciales') }}</a>
+            <p class="nav-heading">{{ t('Assistance') }}</p>
+            <a href="{{ base_url }}tickets"><span class="nav-icon" aria-hidden="true">▤</span>{{ t('Tickets') }}</a>
+            <a href="{{ base_url }}tickets/nouveau"><span class="nav-icon" aria-hidden="true">＋</span>{{ t('Créer un ticket') }}</a>
+            <a href="{{ base_url }}notifications"><span class="nav-icon" aria-hidden="true">◉</span>{{ t('Notifications') }} ({{ unread_notifications|default(0) }})</a>
+            {% if current_manager|default(false) or estAdmin|default(false) %}
+            <p class="nav-heading">{{ t('Supervision') }}</p>
+            <a href="{{ base_url }}journal-commercial"><span class="nav-icon" aria-hidden="true">↗</span>{{ t('Journal commercial') }}</a>
+            {% endif %}
+            {% if estAdmin|default(current_admin|default(false)) %}
+            <p class="nav-heading">{{ t('Administration') }}</p>
+            <a href="{{ base_url }}utilisateurs"><span class="nav-icon" aria-hidden="true">♧</span>{{ t('Utilisateurs') }}</a>
+            <a href="{{ base_url }}corbeille"><span class="nav-icon" aria-hidden="true">↺</span>{{ t('Corbeille') }}</a>
+            <a href="{{ base_url }}journal-suppressions"><span class="nav-icon" aria-hidden="true">▤</span>{{ t('Journal des suppressions') }}</a>
+            <a href="{{ base_url }}admin/journal"><span class="nav-icon" aria-hidden="true">▣</span>{{ t('Journal des actions sensibles') }}</a>
+            {% endif %}
+            <p class="nav-heading">{{ t('Mon espace') }}</p>
+            <a href="{{ base_url }}profil"><span class="nav-icon" aria-hidden="true">○</span>{{ t('Profil et paramètres') }}</a>
+        </nav>
+    <form class="session-actions" action="{{ base_url }}logout" method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token|default('') }}">
         <button type="submit">{{ t('Se déconnecter') }}</button>
     </form>
+    </details>
 </header>

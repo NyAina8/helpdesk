@@ -2,7 +2,7 @@
 {% block language %}{{ translator.language }}{% endblock %}
 {% block styles %}{% endblock %}
 {% block title %}{{ t('Erreur') }} {{ status }} — HelpDesk{% endblock %}
-{% block header %}<header><strong>HelpDesk</strong></header>{% endblock %}
+{% block header %}<header class="app-header"><a class="brand" href="{{ base_url }}"><img src="{{ base_url }}img/helpdesk-mark.svg" width="42" height="42" alt=""><span><strong>HelpDesk</strong><small>{{ t('Maintenance & services') }}</small></span></a></header>{% endblock %}
 {% block body %}
 <h1>{{ t('Erreur') }} {{ status }}</h1>
 <p role="alert"><strong>{{ t('Erreur :') }}</strong> {{ t(message) }}</p>

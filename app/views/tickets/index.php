@@ -136,7 +136,7 @@ $fleche = function (string $colonne) use ($parametres): string {
 
 <?php else: ?>
 
-    <table border="1">
+    <div class="table-region" role="region" tabindex="0" aria-label="<?= htmlspecialchars($translate('Tableau défilant')) ?>"><table>
         <thead>
             <tr>
                 <th>
@@ -216,7 +216,7 @@ $fleche = function (string $colonne) use ($parametres): string {
 
             <?php endforeach; ?>
         </tbody>
-    </table>
+    </table></div>
 
     <p>
         <?= htmlspecialchars($translate('Affichage de')) ?> <?= ($page - 1) * $limite + 1 ?>

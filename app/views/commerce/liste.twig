@@ -53,7 +53,7 @@
 {% if resultat.lignes is empty %}
 <p role="status">{{ t('Aucune fiche à afficher.') }}</p>
 {% else %}
-<table>
+<div class="table-region" role="region" tabindex="0" aria-label="{{ t('Tableau défilant') }}"><table>
     <caption>{{ t(titre_module) }} · {{ resultat.total }}</caption>
     <thead><tr>
         <th scope="col">{{ t('Nom') }}</th>
@@ -72,7 +72,7 @@
         </tr>
     {% endfor %}
     </tbody>
-</table>
+</table></div>
 {% if resultat.pages > 1 %}
 <nav aria-label="{{ t('Pagination') }}">
     {% if resultat.page > 1 %}<a href="{{ racine }}?{{ filtres|merge({page: resultat.page - 1})|url_encode }}">{{ t('Page précédente') }}</a>{% endif %}

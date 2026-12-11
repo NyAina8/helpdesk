@@ -15,14 +15,14 @@
     <a href="{{ base_url }}admin/journal">{{ t('Réinitialiser') }}</a>
 </form>
 {% if lignes %}
-<table>
+<div class="table-region" role="region" tabindex="0" aria-label="{{ t('Tableau défilant') }}"><table>
     <thead><tr><th scope="col">{{ t('Date (UTC)') }}</th><th scope="col">{{ t('Action') }}</th><th scope="col">{{ t('Auteur') }}</th><th scope="col">{{ t('Entité') }}</th><th scope="col">{{ t('Détail') }}</th></tr></thead>
     <tbody>
     {% for ligne in lignes %}
         <tr><td>{{ ligne.date_action }}</td><td>{{ t(actions[ligne.action]) }}</td><td>{{ ligne.id_auteur is null ? '—' : '#' ~ ligne.id_auteur }}</td><td>{{ t(ligne.entite) }}{{ ligne.id_entite is null ? ' —' : ' #' ~ ligne.id_entite }}</td><td>{{ t(ligne.detail) }}</td></tr>
     {% endfor %}
     </tbody>
-</table>
+</table></div>
 {% else %}
 <p>{{ t('Aucune action.') }}</p>
 {% endif %}

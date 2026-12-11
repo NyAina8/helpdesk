@@ -95,6 +95,28 @@ class FeedbackTest extends TestCase
         self::assertStringContainsString('Accès interdit &lt;script&gt;', $html);
         self::assertStringContainsString('/helpdesk/', $html);
     }
+    public function testSharedDesignAssetsAndSkipLinkExistInTwigAndLegacyPhp(): void
+    {
+        $twig = $this->twig();
+        $twig->addGlobal('csp_nonce', 'design-nonce');
+        $html = $twig->render('errors/feedback.twig', ['status' => 403, 'message' => 'Accès interdit.', 'reference' => '']);
+        self::assertStringContainsString('href="/helpdesk/css/helpdesk.css"', $html);
+        self::assertStringContainsString('href="#main-content"', $html);
+        self::assertStringContainsString('nonce="design-nonce" src="/helpdesk/js/ui.js"', $html);
+        $base_url = '/helpdesk/';
+        $csp_nonce = 'design-nonce';
+        $csrf_token = 'csrf-test';
+        $translator = new \App\Utils\Translator();
+        $translate = [$translator, 'text'];
+        ob_start();
+        require dirname(__DIR__, 2) . '/app/views/auth/login.php';
+        $html = (string) ob_get_clean();
+        self::assertStringContainsString('name="viewport"', $html);
+        self::assertStringContainsString('href="/helpdesk/css/helpdesk.css"', $html);
+        self::assertStringContainsString('nonce="design-nonce" src="/helpdesk/js/ui.js"', $html);
+        self::assertStringContainsString('name="csrf_token"', $html);
+    }
+
     public function testScriptNonceMatchesBothViewEngines(): void
     {
         $twig = $this->twig();

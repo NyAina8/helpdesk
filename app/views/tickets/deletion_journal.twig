@@ -8,13 +8,13 @@
     {% if events is empty %}
         <p role="status">{{ t('Aucune action sur cette page.') }}</p>
     {% else %}
-        <table>
+        <div class="table-region" role="region" tabindex="0" aria-label="{{ t('Tableau défilant') }}"><table>
             <caption>{{ t('Actions enregistrées · page') }} {{ page }}</caption>
             <thead><tr><th>{{ t('Date (UTC)') }}</th><th>{{ t('Action') }}</th><th>{{ t('Ticket') }}</th><th>{{ t('Administrateur') }}</th></tr></thead>
             <tbody>{% for event in events %}
                 <tr><td>{{ event.date_action }}</td><td>{{ t(labels[event.action]) }}</td><td>#{{ event.id_ticket }} · {{ event.titre_ticket }}</td><td>{{ event.nom_auteur }} (#{{ event.id_auteur }})</td></tr>
             {% endfor %}</tbody>
-        </table>
+        </table></div>
     {% endif %}
     </div>
     <nav aria-label="Pagination">

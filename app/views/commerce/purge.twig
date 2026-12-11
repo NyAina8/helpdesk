@@ -2,11 +2,11 @@
 {% block title %}{{ t('Supprimer définitivement') }}{% endblock %}
 {% block body %}
 <h1>{{ t('Supprimer définitivement') }} : {{ fiche.nom }}</h1>
-<p>Cette action est irréversible. Les données liées bloquent la suppression ; le journal commercial est conservé.</p>
+<p>{{ t('Cette action est irréversible. Les données liées bloquent la suppression ; le journal commercial est conservé.') }}</p>
 <form method="post" action="{{ base_url }}corbeille/{{ module }}/{{ id }}/purge">
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 <input type="hidden" name="confirmation" value="{{ jeton }}">
-<label>Saisissez le numéro {{ id }} pour confirmer <input name="numero" required autocomplete="off"></label>
+<label>{{ t('Saisissez le numéro') }} {{ id }} {{ t('pour confirmer') }} <input name="numero" required autocomplete="off"></label>
 <button type="submit">{{ t('Supprimer définitivement') }}</button>
 <a href="{{ base_url }}corbeille/commerce">{{ t('Annuler') }}</a>
 </form>

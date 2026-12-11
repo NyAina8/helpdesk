@@ -1,0 +1,498 @@
+{
+  "dimensions": [
+    [
+      1440,
+      1000
+    ],
+    [
+      768,
+      1024
+    ],
+    [
+      390,
+      844
+    ],
+    [
+      320,
+      812
+    ]
+  ],
+  "checks": 316,
+  "contrastPairs": [
+    {
+      "foreground": "rgb(0, 107, 95)",
+      "background": "255,255,255",
+      "ratio": 6.425
+    },
+    {
+      "foreground": "rgb(255, 255, 255)",
+      "background": "16,45,56",
+      "ratio": 14.438
+    },
+    {
+      "foreground": "rgb(189, 209, 216)",
+      "background": "16,45,56",
+      "ratio": 9.127
+    },
+    {
+      "foreground": "rgb(83, 103, 115)",
+      "background": "255,255,255",
+      "ratio": 5.906
+    },
+    {
+      "foreground": "rgb(24, 51, 61)",
+      "background": "255,255,255",
+      "ratio": 13.293
+    },
+    {
+      "foreground": "rgb(255, 255, 255)",
+      "background": "0,107,95",
+      "ratio": 6.425
+    },
+    {
+      "foreground": "rgb(255, 255, 255)",
+      "background": "33,74,85",
+      "ratio": 9.654
+    },
+    {
+      "foreground": "rgb(83, 103, 115)",
+      "background": "244,247,248",
+      "ratio": 5.486
+    },
+    {
+      "foreground": "rgb(0, 107, 95)",
+      "background": "244,247,248",
+      "ratio": 5.968
+    },
+    {
+      "foreground": "rgb(24, 51, 61)",
+      "background": "244,247,248",
+      "ratio": 12.348
+    },
+    {
+      "foreground": "rgb(83, 103, 115)",
+      "background": "237,242,244",
+      "ratio": 5.234
+    },
+    {
+      "foreground": "rgb(0, 107, 95)",
+      "background": "232,244,240",
+      "ratio": 5.7
+    },
+    {
+      "foreground": "rgb(180, 35, 24)",
+      "background": "255,240,237",
+      "ratio": 5.929
+    },
+    {
+      "foreground": "rgb(122, 67, 0)",
+      "background": "255,245,223",
+      "ratio": 7.367
+    },
+    {
+      "foreground": "rgb(0, 107, 95)",
+      "background": "237,242,244",
+      "ratio": 5.693
+    },
+    {
+      "foreground": "rgb(180, 35, 24)",
+      "background": "255,255,255",
+      "ratio": 6.574
+    }
+  ],
+  "findings": [],
+  "shots": [
+    {
+      "name": "connexion",
+      "width": 1440,
+      "height": 1000,
+      "file": "connexion-1440.png",
+      "route": "/login"
+    },
+    {
+      "name": "inscription",
+      "width": 1440,
+      "height": 1000,
+      "file": "inscription-1440.png",
+      "route": "/register"
+    },
+    {
+      "name": "connexion",
+      "width": 390,
+      "height": 844,
+      "file": "connexion-390.png",
+      "route": "/login"
+    },
+    {
+      "name": "inscription",
+      "width": 390,
+      "height": 844,
+      "file": "inscription-390.png",
+      "route": "/register"
+    },
+    {
+      "name": "tableau-de-bord",
+      "width": 1440,
+      "height": 1000,
+      "file": "tableau-de-bord-1440.png",
+      "route": "/"
+    },
+    {
+      "name": "clients",
+      "width": 1440,
+      "height": 1000,
+      "file": "clients-1440.png",
+      "route": "/clients"
+    },
+    {
+      "name": "client-detail",
+      "width": 1440,
+      "height": 1000,
+      "file": "client-detail-1440.png",
+      "route": "/clients/1"
+    },
+    {
+      "name": "produits",
+      "width": 1440,
+      "height": 1000,
+      "file": "produits-1440.png",
+      "route": "/produits"
+    },
+    {
+      "name": "produit-detail",
+      "width": 1440,
+      "height": 1000,
+      "file": "produit-detail-1440.png",
+      "route": "/produits/1"
+    },
+    {
+      "name": "commandes",
+      "width": 1440,
+      "height": 1000,
+      "file": "commandes-1440.png",
+      "route": "/commandes"
+    },
+    {
+      "name": "commande-detail",
+      "width": 1440,
+      "height": 1000,
+      "file": "commande-detail-1440.png",
+      "route": "/commandes/1"
+    },
+    {
+      "name": "commande-formulaire",
+      "width": 1440,
+      "height": 1000,
+      "file": "commande-formulaire-1440.png",
+      "route": "/commandes/nouveau"
+    },
+    {
+      "name": "tickets",
+      "width": 1440,
+      "height": 1000,
+      "file": "tickets-1440.png",
+      "route": "/tickets"
+    },
+    {
+      "name": "ticket-detail",
+      "width": 1440,
+      "height": 1000,
+      "file": "ticket-detail-1440.png",
+      "route": "/tickets/1"
+    },
+    {
+      "name": "ticket-formulaire",
+      "width": 1440,
+      "height": 1000,
+      "file": "ticket-formulaire-1440.png",
+      "route": "/tickets/nouveau"
+    },
+    {
+      "name": "client-formulaire",
+      "width": 1440,
+      "height": 1000,
+      "file": "client-formulaire-1440.png",
+      "route": "/clients/nouveau"
+    },
+    {
+      "name": "produit-formulaire",
+      "width": 1440,
+      "height": 1000,
+      "file": "produit-formulaire-1440.png",
+      "route": "/produits/nouveau"
+    },
+    {
+      "name": "profil",
+      "width": 1440,
+      "height": 1000,
+      "file": "profil-1440.png",
+      "route": "/profil"
+    },
+    {
+      "name": "corbeille",
+      "width": 1440,
+      "height": 1000,
+      "file": "corbeille-1440.png",
+      "route": "/corbeille"
+    },
+    {
+      "name": "corbeille-commerciale",
+      "width": 1440,
+      "height": 1000,
+      "file": "corbeille-commerciale-1440.png",
+      "route": "/corbeille/commerce"
+    },
+    {
+      "name": "confirmation",
+      "width": 1440,
+      "height": 1000,
+      "file": "confirmation-1440.png",
+      "route": "/tickets/2/restauration"
+    },
+    {
+      "name": "journal-admin",
+      "width": 1440,
+      "height": 1000,
+      "file": "journal-admin-1440.png",
+      "route": "/admin/journal"
+    },
+    {
+      "name": "journal-commercial",
+      "width": 1440,
+      "height": 1000,
+      "file": "journal-commercial-1440.png",
+      "route": "/journal-commercial"
+    },
+    {
+      "name": "utilisateurs",
+      "width": 1440,
+      "height": 1000,
+      "file": "utilisateurs-1440.png",
+      "route": "/utilisateurs"
+    },
+    {
+      "name": "notifications-vides",
+      "width": 1440,
+      "height": 1000,
+      "file": "notifications-vides-1440.png",
+      "route": "/notifications"
+    },
+    {
+      "name": "erreur-404",
+      "width": 1440,
+      "height": 1000,
+      "file": "erreur-404-1440.png",
+      "route": "/page-absente"
+    },
+    {
+      "name": "tableau-de-bord",
+      "width": 390,
+      "height": 844,
+      "file": "tableau-de-bord-390.png",
+      "route": "/"
+    },
+    {
+      "name": "clients",
+      "width": 390,
+      "height": 844,
+      "file": "clients-390.png",
+      "route": "/clients"
+    },
+    {
+      "name": "client-detail",
+      "width": 390,
+      "height": 844,
+      "file": "client-detail-390.png",
+      "route": "/clients/1"
+    },
+    {
+      "name": "produits",
+      "width": 390,
+      "height": 844,
+      "file": "produits-390.png",
+      "route": "/produits"
+    },
+    {
+      "name": "produit-detail",
+      "width": 390,
+      "height": 844,
+      "file": "produit-detail-390.png",
+      "route": "/produits/1"
+    },
+    {
+      "name": "commandes",
+      "width": 390,
+      "height": 844,
+      "file": "commandes-390.png",
+      "route": "/commandes"
+    },
+    {
+      "name": "commande-detail",
+      "width": 390,
+      "height": 844,
+      "file": "commande-detail-390.png",
+      "route": "/commandes/1"
+    },
+    {
+      "name": "commande-formulaire",
+      "width": 390,
+      "height": 844,
+      "file": "commande-formulaire-390.png",
+      "route": "/commandes/nouveau"
+    },
+    {
+      "name": "tickets",
+      "width": 390,
+      "height": 844,
+      "file": "tickets-390.png",
+      "route": "/tickets"
+    },
+    {
+      "name": "ticket-detail",
+      "width": 390,
+      "height": 844,
+      "file": "ticket-detail-390.png",
+      "route": "/tickets/1"
+    },
+    {
+      "name": "ticket-formulaire",
+      "width": 390,
+      "height": 844,
+      "file": "ticket-formulaire-390.png",
+      "route": "/tickets/nouveau"
+    },
+    {
+      "name": "client-formulaire",
+      "width": 390,
+      "height": 844,
+      "file": "client-formulaire-390.png",
+      "route": "/clients/nouveau"
+    },
+    {
+      "name": "produit-formulaire",
+      "width": 390,
+      "height": 844,
+      "file": "produit-formulaire-390.png",
+      "route": "/produits/nouveau"
+    },
+    {
+      "name": "profil",
+      "width": 390,
+      "height": 844,
+      "file": "profil-390.png",
+      "route": "/profil"
+    },
+    {
+      "name": "corbeille",
+      "width": 390,
+      "height": 844,
+      "file": "corbeille-390.png",
+      "route": "/corbeille"
+    },
+    {
+      "name": "corbeille-commerciale",
+      "width": 390,
+      "height": 844,
+      "file": "corbeille-commerciale-390.png",
+      "route": "/corbeille/commerce"
+    },
+    {
+      "name": "confirmation",
+      "width": 390,
+      "height": 844,
+      "file": "confirmation-390.png",
+      "route": "/tickets/2/restauration"
+    },
+    {
+      "name": "journal-admin",
+      "width": 390,
+      "height": 844,
+      "file": "journal-admin-390.png",
+      "route": "/admin/journal"
+    },
+    {
+      "name": "journal-commercial",
+      "width": 390,
+      "height": 844,
+      "file": "journal-commercial-390.png",
+      "route": "/journal-commercial"
+    },
+    {
+      "name": "utilisateurs",
+      "width": 390,
+      "height": 844,
+      "file": "utilisateurs-390.png",
+      "route": "/utilisateurs"
+    },
+    {
+      "name": "notifications-vides",
+      "width": 390,
+      "height": 844,
+      "file": "notifications-vides-390.png",
+      "route": "/notifications"
+    },
+    {
+      "name": "erreur-404",
+      "width": 390,
+      "height": 844,
+      "file": "erreur-404-390.png",
+      "route": "/page-absente"
+    },
+    {
+      "name": "dashboard-en",
+      "width": 390,
+      "height": 844,
+      "file": "dashboard-en-390.png",
+      "route": "/"
+    },
+    {
+      "name": "tickets-en",
+      "width": 390,
+      "height": 844,
+      "file": "tickets-en-390.png",
+      "route": "/tickets"
+    },
+    {
+      "name": "profil-en",
+      "width": 390,
+      "height": 844,
+      "file": "profil-en-390.png",
+      "route": "/profil"
+    },
+    {
+      "name": "corbeille-en",
+      "width": 390,
+      "height": 844,
+      "file": "corbeille-en-390.png",
+      "route": "/corbeille/commerce"
+    },
+    {
+      "name": "role-gestionnaire",
+      "width": 390,
+      "height": 844,
+      "file": "role-gestionnaire-390.png",
+      "route": "/"
+    },
+    {
+      "name": "role-php-gestionnaire",
+      "width": 390,
+      "height": 844,
+      "file": "role-php-gestionnaire-390.png",
+      "route": "/tickets"
+    },
+    {
+      "name": "role-employe",
+      "width": 390,
+      "height": 844,
+      "file": "role-employe-390.png",
+      "route": "/"
+    },
+    {
+      "name": "role-php-employe",
+      "width": 390,
+      "height": 844,
+      "file": "role-php-employe-390.png",
+      "route": "/tickets"
+    }
+  ]
+}

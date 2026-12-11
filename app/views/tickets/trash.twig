@@ -10,7 +10,7 @@
         <a href="{{ base_url }}tickets">{{ t('Retour aux tickets') }}</a>
     {% else %}
         <div class="table-scroll">
-        <table>
+        <div class="table-region" role="region" tabindex="0" aria-label="{{ t('Tableau défilant') }}"><table>
             <caption>{{ t('Tickets supprimés · page') }} {{ page }}</caption>
             <thead><tr><th>{{ t('Ticket') }}</th><th>{{ t('Mis à la corbeille (UTC)') }}</th><th>{{ t('Par') }}</th><th>{{ t('Actions') }}</th></tr></thead>
             <tbody>{% for ticket in tickets %}
@@ -24,7 +24,7 @@
                     </td>
                 </tr>
             {% endfor %}</tbody>
-        </table>
+        </table></div>
         </div>
     {% endif %}
     </div>

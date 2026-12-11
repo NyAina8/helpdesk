@@ -1,0 +1,68 @@
+[
+  {
+    "usage": "Texte principal",
+    "foreground": "#18333d",
+    "background": "#ffffff",
+    "ratio": 13.293217497904413
+  },
+  {
+    "usage": "Texte secondaire",
+    "foreground": "#536773",
+    "background": "#ffffff",
+    "ratio": 5.906408632693072
+  },
+  {
+    "usage": "Texte secondaire / en-tête tableau",
+    "foreground": "#536773",
+    "background": "#edf2f4",
+    "ratio": 5.233665312759249
+  },
+  {
+    "usage": "Lien et bouton principal",
+    "foreground": "#006b5f",
+    "background": "#ffffff",
+    "ratio": 6.425314122550928
+  },
+  {
+    "usage": "Navigation",
+    "foreground": "#ffffff",
+    "background": "#102d38",
+    "ratio": 14.43804041751261
+  },
+  {
+    "usage": "Navigation secondaire",
+    "foreground": "#bdd1d8",
+    "background": "#102d38",
+    "ratio": 9.127263458487173
+  },
+  {
+    "usage": "Navigation active",
+    "foreground": "#ffffff",
+    "background": "#214a55",
+    "ratio": 9.653602202225242
+  },
+  {
+    "usage": "Erreur",
+    "foreground": "#b42318",
+    "background": "#fff0ed",
+    "ratio": 5.92904417091413
+  },
+  {
+    "usage": "Avertissement",
+    "foreground": "#7a4300",
+    "background": "#fff5df",
+    "ratio": 7.367197254162605
+  },
+  {
+    "usage": "Focus",
+    "foreground": "#a85400",
+    "background": "#ffffff",
+    "ratio": 5.339305651300996
+  },
+  {
+    "usage": "Bordure des champs",
+    "foreground": "#74858d",
+    "background": "#ffffff",
+    "ratio": 3.8305581559397126
+  }
+]

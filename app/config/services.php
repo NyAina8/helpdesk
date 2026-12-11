@@ -123,6 +123,7 @@ $app->before('render', function () use ($app, $twig) {
     $app->view()->set('feedback_html', $twig->render('partials/feedback.twig'));
 });
 $app->view()->set('csp_nonce', $nonce);
+$app->view()->set('base_url', $config->baseUrl());
 $app->view()->set('feedback_script_url', $config->baseUrl() . 'js/feedback.js');
 $app->view()->set('search_script_url', $config->baseUrl() . 'js/search.js');
 $errorPages = new \App\Controller\FeedbackController($app, $twig);
