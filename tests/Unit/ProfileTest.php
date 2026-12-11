@@ -253,6 +253,123 @@ class ProfileTest extends TestCase
         self::assertSame(0, (int) $this->db->fetchField('SELECT COUNT(*) FROM changement_email'));
     }
 
+    public function testPreferencesSurviveLogoutAndIndependentLoginAndControlAllDashboardAlerts(): void
+    {
+        // Les deux comptes voient le stock ; seule leur préférence doit modifier l'affichage.
+        $this->db->exec("UPDATE utilisateur SET id_role=(SELECT id_role FROM role WHERE libelle='ADMIN')");
+        $this->controller(['csrf_token' => 'valid', 'action' => 'profile', 'nom' => 'Employee', 'prenom' => 'Test',
+            'langue' => 'en', 'id_utilisateur' => '3'])->save();
+        self::assertSame(303, $this->status);
+        $premierNavigateur = $this->sessionData;
+        $sessionA = $this->independentSession($premierNavigateur);
+        $this->authentication($sessionA, 'user@example.test', 'old-password')->logout();
+        self::assertArrayNotHasKey('utilisateur', $premierNavigateur);
+
+        // Nouveau navigateur : aucun cookie ni préférence de la première session.
+        $secondNavigateur = [];
+        $sessionB = $this->independentSession($secondNavigateur);
+        $this->authentication($sessionB, 'user@example.test', 'old-password')->login();
+        self::assertSame(2, (int) $secondNavigateur['utilisateur']['id']);
+        self::assertArrayNotHasKey('langue', $secondNavigateur['utilisateur']);
+        self::assertSame('en', (new Profile($this->db))->get(2)['langue']);
+        self::assertSame(0, (int) (new Profile($this->db))->get(2)['notifications']);
+        $html = $this->dashboardWithStoredPreferences($sessionB);
+        self::assertStringContainsString('<html lang="en">', $html);
+        self::assertStringContainsString('Dashboard', $html);
+        self::assertStringContainsString('Profile and settings', $html);
+        self::assertStringContainsString('Optional notifications disabled.', $html);
+        foreach (['attention=1', 'disponibilite=stock_bas', 'retard=1'] as $lien) {
+            self::assertStringNotContainsString($lien, $html);
+        }
+
+        $autreNavigateur = [];
+        $sessionC = $this->independentSession($autreNavigateur);
+        $this->authentication($sessionC, 'other@example.test', 'other-password')->login();
+        self::assertSame(3, (int) $autreNavigateur['utilisateur']['id']);
+        self::assertSame('fr', $this->profiles->get(3)['langue']);
+        self::assertSame(1, (int) $this->profiles->get(3)['notifications']);
+        $html = $this->dashboardWithStoredPreferences($sessionC);
+        self::assertStringContainsString('<html lang="fr">', $html);
+        self::assertStringContainsString('Tableau de bord', $html);
+        foreach (['attention=1', 'disponibilite=stock_bas', 'retard=1'] as $lien) {
+            self::assertStringContainsString($lien, $html);
+        }
+
+        $this->sessionData = $secondNavigateur;
+        $this->controller(['csrf_token' => 'valid', 'action' => 'profile', 'nom' => 'Employee', 'prenom' => 'Test',
+            'langue' => 'fr', 'notifications' => '1'])->save();
+        self::assertSame(303, $this->status);
+        $html = $this->dashboardWithStoredPreferences($sessionB);
+        self::assertStringContainsString('<html lang="fr">', $html);
+        foreach (['attention=1', 'disponibilite=stock_bas', 'retard=1'] as $lien) {
+            self::assertStringContainsString($lien, $html);
+        }
+        self::assertSame(1, (int) $this->db->fetchField('SELECT COUNT(*) FROM utilisateur_preferences'));
+        self::assertSame('fr', $this->profiles->get(3)['langue']);
+        self::assertSame(1, (int) $this->profiles->get(3)['notifications']);
+    }
+
+    /** @param array<string,mixed> $data */
+    private function independentSession(array &$data): Session
+    {
+        $session = $this->createMock(Session::class);
+        $session->method('get')->willReturnCallback(static function (string $key) use (&$data) { return $data[$key] ?? null; });
+        $session->method('set')->willReturnCallback(static function (string $key, $value) use (&$data, $session): Session {
+            $data[$key] = $value;
+            return $session;
+        });
+        $session->method('delete')->willReturnCallback(static function (string $key) use (&$data, $session): Session {
+            unset($data[$key]);
+            return $session;
+        });
+        $session->method('clear')->willReturnCallback(static function () use (&$data, $session): Session {
+            $data = [];
+            return $session;
+        });
+        $session->method('regenerate')->willReturn($session);
+        return $session;
+    }
+
+    private function authentication(Session $session, string $email, string $password): \App\Controller\AuthController
+    {
+        $app = new Engine();
+        $request = new Request(['base' => '/', 'url' => '', 'type' => 'text/html', 'method' => 'POST',
+            'data' => new Collection(['email' => $email, 'mot_de_passe' => $password])]);
+        $app->map('request', static fn () => $request);
+        $app->map('redirect', static function (string $url): void {});
+        return new \App\Controller\AuthController($app, new \App\Model\Utilisateur($this->db), $session,
+            $this->createMock(\App\Model\TentativeConnexion::class), $this->createMock(Jeton::class), $this->createMock(Mailer::class),
+            new \App\Utils\Feedback($session), new Config([]), $this->createMock(\App\Model\DemandeReinitialisation::class),
+            $this->createMock(\App\Model\JournalActionsSensibles::class));
+    }
+
+    private function dashboardWithStoredPreferences(Session $session): string
+    {
+        $app = new Engine();
+        $request = new Request(['base' => '/', 'url' => '', 'type' => 'text/html', 'method' => 'GET',
+            'query' => new Collection(['debut' => '2026-12-01', 'fin' => '2026-12-02'])]);
+        $app->map('request', static fn () => $request);
+        $profiles = new Profile($this->db);
+        $translator = new \App\Utils\Translator($profiles, $session);
+        $twig = new Environment(new FilesystemLoader(dirname(__DIR__, 2) . '/app/views'), ['strict_variables' => true]);
+        $twig->addExtension($translator);
+        $twig->addGlobal('translator', $translator);
+        $twig->addGlobal('base_url', '/helpdesk/');
+        $tickets = $this->createMock(\App\Model\Ticket::class);
+        $tickets->method('dashboard')->willReturn([
+            ['id_statut' => 1, 'statut' => 'Ouvert', 'id_priorite' => 4, 'priorite' => 'Critique', 'niveau' => 4, 'total' => 2],
+        ]);
+        $commerce = $this->createMock(\App\Utils\DashboardCommercial::class);
+        $commerce->method('indicateurs')->willReturn([
+            'global' => true, 'stock_bas' => 2, 'retards' => 3, 'seuil_stock_bas' => 5, 'delai_retard_jours' => 7,
+            'clients' => 0, 'produits' => 0, 'ruptures' => 0, 'montant' => 0, 'total' => 0,
+            'commandes_du_jour' => 0, 'statuts' => [], 'commandes_par_jour' => ['2026-12-01' => 0, '2026-12-02' => 0],
+        ]);
+        (new \App\Controller\HomeController($app, $session, new \App\Model\Role($this->db), $tickets,
+            $twig, $this->createMock(Csrf::class), $profiles, $commerce))->index();
+        return $app->response()->getBody();
+    }
+
     private function refuseEmail(int $code, callable $operation): void
     {
         try {
