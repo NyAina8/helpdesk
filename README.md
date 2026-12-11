@@ -2,7 +2,7 @@
 
 HelpDesk associe l’assistance informatique à la gestion commerciale d’une entreprise de maintenance. La première partie commerciale couvre les clients, les catégories du catalogue et les produits ou services. Les tickets, les comptes, les notifications et la corbeille restent disponibles. L’interface partage une charte responsive entre les vues PHP et Twig : voir [CHARTE_GRAPHIQUE.md](CHARTE_GRAPHIQUE.md) et les [maquettes consultables](docs/maquettes/index.html).
 
-Les commandes disposent de listes filtrées, de brouillons versionnés, de lignes aux prix historiques, de confirmations transactionnelles, d’annulations avec restitution et d’archives restaurables. Les tickets peuvent être associés à un client et à une commande. Le tableau de bord conserve les indicateurs HelpDesk et ajoute les indicateurs commerciaux. Voir le [modèle de données](MODELE_DONNEES.md) et la [passation technique](PARTIE_2_BINOME.md).
+Les commandes disposent de listes filtrées, de brouillons versionnés, de lignes aux prix historiques, de confirmations transactionnelles, d’annulations avec restitution et d’archives restaurables. Les tickets peuvent être associés à un client et à une commande. Le tableau de bord conserve les indicateurs HelpDesk et ajoute les indicateurs commerciaux. Voir le [modèle de données](MODELE_DONNEES.md) et noter que `PARTIE_2_BINOME.md` (passation technique) est absent du dépôt.
 
 ## Les dix besoins fondamentaux
 
@@ -290,7 +290,7 @@ Ne pas recopier `config_sample.php` sur une configuration existante. Comparer le
 - Les parcours natifs sont couverts en HTTP ; le rendu et la récupération réseau ont été testés dans Chrome avec des dimensions émulées. Aucun essai sur téléphone physique, lecteur d’écran ou autre navigateur n’est attesté. Voir le [rapport UI](docs/maquettes/RAPPORT_UI.md).
 - Le projet vise SQLite et une installation universitaire locale à la racine du serveur. Il ne fournit ni API métier publique ni service de notification externe.
 
-Le [guide de passation de la partie 2](PARTIE_2_BINOME.md) décrit les tables, la tarification, les permissions et les tâches restantes. Les audits historiques restent disponibles dans le dépôt.
+Le guide `PARTIE_2_BINOME.md`, précédemment cité pour la passation, est absent du dépôt ; le [modèle de données](MODELE_DONNEES.md) est disponible. Les audits historiques restent disponibles dans le dépôt.
 
 ## Commandes et mouvements de stock
 
@@ -348,7 +348,7 @@ Pour présenter la sécurité du compte, démarrer Mailpit comme indiqué plus h
 2. **Mot de passe oublié.** Faire une demande pour ce compte, ouvrir le lien Mailpit et changer le mot de passe. Le lien est valable 30 minutes et ne sert qu’une fois. Une adresse inconnue reçoit le même message à l’écran.
 3. **Journal des actions sensibles.** Provoquer un échec de connexion sur un compte fictif, puis ouvrir `/admin/journal` avec le compte administrateur de démonstration. Filtrer par action, identifiant utilisateur ou date UTC. Le journal regroupe aussi les changements de rôle, les mises à la corbeille et les suppressions définitives.
 
-Les [maquettes UI/UX](docs/maquettes/index.html) et la [charte sourcée](CHARTE_GRAPHIQUE.md) sont disponibles. La note de recherche académique, la justification technique et le suivi du binôme sont des livrables distincts ; leur validation humaine n’est pas attestée par les tests fonctionnels. Voir `rapport-adaptation-partie-2.txt` pour les résultats réellement exécutés et les réserves.
+Les [maquettes UI/UX](docs/maquettes/index.html) et la [charte sourcée](CHARTE_GRAPHIQUE.md) sont disponibles. La note de recherche académique, la justification technique et le suivi du binôme sont des livrables distincts ; leur validation humaine n’est pas attestée par les tests fonctionnels. Le document `rapport-adaptation-partie-2.txt`, précédemment cité, est absent du dépôt ; les résultats disponibles figurent dans le contrôle qualité ci-dessous et le [rapport UI](docs/maquettes/RAPPORT_UI.md).
 
 
 ## Contrôle qualité final — niveau 3, partie 2, étape 5
@@ -374,7 +374,7 @@ Le contrôle des secrets repose sur des heuristiques locales, pas sur une garant
 
 ### Fonctionnalités non terminées et limites de livraison
 
-- Les étapes suivantes, dont l’étape 6, ne sont pas réalisées par ce contrôle. Aucun blocage n’est identifié dans les parcours automatisés du périmètre livré.
+- Le contrôle de l’étape 5 n’atteste pas une démonstration humaine ; la préparation de l’étape 6 est désormais disponible dans le guide ci-dessous. Aucun blocage n’est identifié dans les parcours automatisés du périmètre livré.
 - La reprise réseau avec le même reçu est limitée aux formulaires de tickets, fiches commerciales et commandes. Les autres envois restent natifs, avec prévention hors ligne ; les saisies en mémoire peuvent être perdues lors d’un rechargement ou d’une fermeture volontaire.
 - Le seuil de stock bas de 5 unités et le retard de plus de 7 jours depuis la création d’une commande confirmée sont des repères fixes, pas des seuils personnalisables ni une échéance contractuelle de livraison.
 - Le renvoi de vérification d’adresse n’a pas de quota dédié et une réinitialisation de mot de passe ne révoque pas les autres sessions déjà ouvertes. Les limites SMTP, Unicode, historique non paginé et déploiement en sous-répertoire décrites plus haut restent applicables.
@@ -384,3 +384,12 @@ Le contrôle des secrets repose sur des heuristiques locales, pas sur une garant
 ### Validation humaine restant au binôme
 
 Sur une base de démonstration isolée : essayer les principaux parcours avec les trois rôles, vérifier la lisibilité et les menus sur un **téléphone physique**, puis les formulaires longs et tableaux sur les navigateurs ciblés. Faire une validation avec lecteur d’écran, zoom/espacement du texte et navigation clavier avant toute affirmation de conformité WCAG AA globale. Tester avec Mailpit l’inscription, la réception, l’expiration et l’usage unique des liens de vérification/réinitialisation/changement d’adresse, ainsi que le parcours sans JavaScript dans un navigateur. Vérifier la configuration et la procédure de sauvegarde/restauration avant un éventuel déploiement. Aucune de ces validations humaines n’est déclarée réussie ici.
+
+
+## Jalon final et démonstration — étape 6
+
+Le [guide des huit scénarios](docs/DEMONSTRATION_FINALE.md) fournit les comptes fictifs, les prérequis d’isolation, les clics et chemins exacts, les résultats attendus et les preuves automatisées déjà disponibles. Il distingue le journal commercial du journal administrateur et la coupure avant envoi de la réponse perdue après enregistrement.
+
+Vérification documentaire : les 13 migrations SQLite correspondent aux 13 noms de l’instantané `database/schema.sql` ; `database/seed.sql` installe les références, pas les comptes de démonstration. La cohérence structurelle, l’idempotence du seed et l’intégrité ont été validées au contrôle précédent, dont les résultats sont réutilisés sans nouvelle exécution. La [charte](CHARTE_GRAPHIQUE.md), la [galerie de 59 captures](docs/maquettes/index.html) et les mesures UI sont présentes. La **note de recherche académique est absente** et n’a pas été recréée ; la charte ne s’y substitue pas. Les documents historiques `PARTIE_2_BINOME.md` et `rapport-adaptation-partie-2.txt` sont également absents.
+
+Le jalon est **préparé pour présentation**, sans attestation de démonstration humaine réussie. La réception Mailpit, les manipulations du binôme, le téléphone physique et les autres validations manuelles restent à consigner. Aucun test, migration ou générateur de données n’a été relancé pour cette préparation ; aucune base réelle n’a été modifiée.
