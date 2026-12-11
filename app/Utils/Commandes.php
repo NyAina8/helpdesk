@@ -229,7 +229,8 @@ final class Commandes
                 }
             }
             $this->db->prepare("UPDATE commande SET statut=?, date_terminaison=CASE WHEN ?='terminee' THEN CURRENT_TIMESTAMP ELSE date_terminaison END WHERE id_commande=?")->execute([$statut, $statut, $id]);
-            $this->avancer($acteur, $id, ['confirmer' => 'confirmation', 'annuler' => 'annulation', 'terminer' => 'terminaison'][$action]);
+            $this->avancer($acteur, $id, ['confirmer' => 'confirmation', 'annuler' => 'annulation', 'terminer' => 'terminaison'][$action],
+                $fiche['statut'] . ' → ' . $statut);
         });
     }
 
@@ -307,7 +308,8 @@ final class Commandes
     public function historique(int $acteur, int $id): array
     {
         $this->fiche($acteur, $id);
-        $stmt = $this->db->prepare("SELECT j.*, u.nom, u.prenom FROM journal_commercial j JOIN utilisateur u ON u.id_utilisateur=j.id_auteur WHERE entite='commande' AND id_entite=? ORDER BY id_action DESC");
+        $stmt = $this->db->prepare("SELECT j.*, u.nom, u.prenom FROM journal_commercial j JOIN utilisateur u ON u.id_utilisateur=j.id_auteur
+            WHERE j.entite='commande' AND j.id_entite=? ORDER BY j.date_action DESC, j.id_action DESC");
         $stmt->execute([$id]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }

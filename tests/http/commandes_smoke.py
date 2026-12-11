@@ -222,6 +222,12 @@ def run(serve=False):
                 check(db.execute('SELECT COUNT(*) FROM mouvement_stock WHERE id_commande=?', (identifier,)).fetchone()[0] == 1, 'Service causes no stock movement')
                 check(confirm(manager, route + '/confirmer').status == 409, 'Double confirmation refused')
                 check(employee.request(route + '/annuler').status == 403, 'Employee cannot cancel confirmed order')
+                before = order_state(db)
+                employee.request(route)
+                check(employee.request(route + '/annuler', {'csrf_token': field(employee, 'csrf_token'),
+                      'version': str(db.execute('SELECT version FROM commande WHERE id_commande=?', (identifier,)).fetchone()[0]),
+                      'confirmer': '1'}).status == 403 and order_state(db) == before,
+                      'Direct employee POST cannot cancel a confirmed order or add history')
                 db.execute("UPDATE produit SET type='service',stock=NULL WHERE id_produit=?", (p,))
                 db.commit()
                 check(confirm(manager, route + '/annuler').status == 303, 'Manager cancels after catalogue type change')
@@ -231,6 +237,10 @@ def run(serve=False):
                 check(employee.request(route).status == 403, 'Archive hidden from employee')
                 check(manager.request('/commandes?archives=1').status == 200 and manager.request(route).status == 200, 'Manager can inspect archive')
                 check(confirm(manager, route + '/restaurer').status == 303, 'Restore retains order history')
+                check(employee.request(route).status == 200 and re.search(
+                    r'UTC — annulation\s+— Confirmée → Annulée\s+— Catalogue Gestionnaire</li>.*?'
+                    r'UTC — confirmation\s+— Brouillon → Confirmée\s+— Rakoto Jean</li>', employee.body, re.S),
+                    'Order detail shows both status transitions in descending order with the responsible users')
                 check(db.execute('SELECT COUNT(*) FROM mouvement_stock WHERE id_commande=?', (identifier,)).fetchone()[0] == 2, 'Archive and restoration do not affect stock')
                 for suffix in ('?statut=bogus', '?q[]=bad', '?page=-1', '?debut=2026-02-30', '?tri=reference%3BDROP%20TABLE%20commande'):
                     check(manager.request('/commandes' + suffix).status == 400, 'GET validation ' + suffix)

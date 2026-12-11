@@ -12,6 +12,22 @@
 </td></tr>{% else %}<tr><td colspan="5">{{ t('Aucune ligne.') }}</td></tr>{% endfor %}</tbody></table>
 {% if editable %}<form method="post" action="{{ base_url }}commandes/{{ fiche.id_commande }}/lignes?{{ contexte }}" data-loading-form><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="version" value="{{ fiche.version }}"><label>{{ t('Produit ou service') }} <select name="id_produit" required>{% for p in produits %}<option value="{{ p.id_produit }}">{{ p.reference }} — {{ p.nom }} ({{ p.prix_ariary }} Ar)</option>{% endfor %}</select></label><label>{{ t('Quantité') }} <input type="number" name="quantite" min="1" max="1000000" value="1" required></label><button>{{ t('Ajouter une ligne') }}</button></form>{% endif %}
 <nav aria-label="{{ t('Actions') }}">{% for action, permis in permissions %}{% if permis and ((action == 'restaurer' and fiche.date_suppression is not null) or (fiche.date_suppression is null and ((action == 'confirmer' and fiche.statut == 'brouillon') or (action == 'annuler' and fiche.statut in ['brouillon','confirmee']) or (action == 'terminer' and fiche.statut == 'confirmee') or (action == 'archiver' and fiche.statut in ['terminee','annulee'])))) %}<a href="{{ base_url }}commandes/{{ fiche.id_commande }}/{{ action }}?{{ contexte }}">{{ t(action) }}</a> {% endif %}{% endfor %}</nav>
-<h2>{{ t('Historique') }}</h2><ul>{% for h in historique %}<li>{{ h.date_action }} UTC — {{ t(h.action) }} — {{ t(h.detail) }} — {{ h.nom }} {{ h.prenom }}</li>{% endfor %}</ul>
+<h2>{{ t('Historique') }}</h2>
+{% set libelles = {brouillon: 'Brouillon', confirmee: 'Confirmée', terminee: 'Terminée', annulee: 'Annulée'} %}
+<ul>
+{% for h in historique %}
+    <li>{{ h.date_action }} UTC — {{ t(h.action) }}
+    {% if h.detail %}
+        {% set statuts = h.detail|split(' → ', 2) %}
+        {% if h.action in ['confirmation', 'annulation', 'terminaison'] and statuts|length == 2
+            and libelles[statuts[0]] is defined and libelles[statuts[1]] is defined %}
+            — {{ t(libelles[statuts[0]]) }} → {{ t(libelles[statuts[1]]) }}
+        {% else %}
+            — {{ t(h.detail) }}
+        {% endif %}
+    {% endif %}
+    — {{ h.nom }} {{ h.prenom }}</li>
+{% endfor %}
+</ul>
 <h2>{{ t('Tickets associés') }}</h2><ul>{% for ticket in tickets %}<li><a href="{{ base_url }}tickets/{{ ticket.id_ticket }}">{{ ticket.titre }}</a></li>{% else %}<li>{{ t('Aucun ticket associé.') }}</li>{% endfor %}</ul>
 {% endblock %}

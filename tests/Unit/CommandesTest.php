@@ -94,6 +94,11 @@ final class CommandesTest extends TestCase
         $this->refuse(403, fn () => $this->commandes->fiche(1, $id));
         $this->commandes->transition(3, $id, 6, 'restaurer');
         self::assertSame('annulee', $this->commandes->fiche(1, $id)['statut']);
+        $historique = $this->commandes->historique(1, $id);
+        self::assertSame(['restauration', 'archivage', 'annulation', 'confirmation', 'ligne', 'ligne', 'creation'],
+            array_column($historique, 'action'));
+        self::assertSame(['confirmee → annulee', 'brouillon → confirmee'], array_column(array_slice($historique, 2, 2), 'detail'));
+        self::assertSame([3, 1], array_column(array_slice($historique, 2, 2), 'id_auteur'));
         self::assertSame([], $this->db->fetchAll('PRAGMA foreign_key_check'));
     }
 
@@ -121,6 +126,7 @@ final class CommandesTest extends TestCase
         self::assertSame(0, (int) $this->db->fetchField('SELECT COUNT(*) FROM mouvement_stock'));
         self::assertSame(10, (int) $this->db->fetchField('SELECT stock FROM produit WHERE id_produit=' . $p));
         $this->db->exec('UPDATE ligne_commande SET quantite=1');
+        $historique = $this->commandes->historique(1, $id);
         $this->db->exec("CREATE TRIGGER fail_audit BEFORE INSERT ON journal_commercial BEGIN SELECT RAISE(ROLLBACK,'order audit failure'); END");
         try {
             $this->commandes->transition(1, $id, 3, 'confirmer');
@@ -129,6 +135,8 @@ final class CommandesTest extends TestCase
             self::assertStringContainsString('order audit failure', $e->getMessage());
         }
         self::assertSame('brouillon', $this->commandes->fiche(1, $id)['statut']);
+        self::assertSame(3, $this->commandes->fiche(1, $id)['version']);
+        self::assertSame($historique, $this->commandes->historique(1, $id));
         self::assertSame(0, (int) $this->db->fetchField('SELECT COUNT(*) FROM mouvement_stock'));
         self::assertSame(10, (int) $this->db->fetchField('SELECT stock FROM produit WHERE id_produit=' . $p));
     }
@@ -142,6 +150,11 @@ final class CommandesTest extends TestCase
         $this->commandes->transition(3, $id, 3, 'terminer');
         $this->refuse(409, fn () => $this->commandes->transition(3, $id, 4, 'annuler'));
         self::assertNotNull($this->commandes->fiche(1, $id)['date_terminaison']);
+        $terminaison = $this->commandes->historique(1, $id)[0];
+        self::assertSame('confirmee → terminee', $terminaison['detail']);
+        self::assertSame(3, $terminaison['id_auteur']);
+        self::assertSame($id, $terminaison['id_entite']);
+        self::assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $terminaison['date_action']);
         for ($i = 0; $i < 12; $i++) {
             $this->creer(3);
         }
@@ -150,6 +163,27 @@ final class CommandesTest extends TestCase
         self::assertCount(3, $this->commandes->liste(3, ['page' => 2])['lignes']);
         self::assertSame(1, $this->commandes->liste(3, ['statut' => 'terminee'])['total']);
         self::assertSame(0, $this->commandes->liste(3, ['q' => "' OR 1=1 --"])['total']);
+    }
+
+    public function testStatusHistoryKeepsLegacyEntriesAndSortsByDateThenId(): void
+    {
+        $id = $this->creer();
+        $this->commandes->transition(1, $id, 1, 'annuler');
+        $this->db->prepare("UPDATE journal_commercial SET date_action='2026-01-02 00:00:00'
+            WHERE entite='commande' AND id_entite=?")->execute([$id]);
+        $this->db->prepare("INSERT INTO journal_commercial(id_auteur, entite, id_entite, action, date_action)
+            VALUES (2, 'commande', ?, 'confirmation', '2026-01-01 00:00:00')")->execute([$id]);
+
+        $historique = $this->commandes->historique(2, $id);
+        self::assertSame(['annulation', 'creation', 'confirmation'], array_column($historique, 'action'));
+        self::assertSame(['brouillon → annulee', '', ''], array_column($historique, 'detail'));
+        self::assertSame(['2026-01-02 00:00:00', '2026-01-02 00:00:00', '2026-01-01 00:00:00'],
+            array_column($historique, 'date_action'));
+        $autre = $this->creer(3);
+        $this->refuse(403, fn () => $this->commandes->transition(1, $autre, 1, 'annuler'));
+        self::assertSame(['creation'], array_column($this->commandes->historique(2, $autre), 'action'));
+        $this->commandes->transition(2, $autre, 1, 'annuler');
+        self::assertSame('brouillon → annulee', $this->commandes->historique(2, $autre)[0]['detail']);
     }
 
     public function testAssociationsRespectOwnershipClientAndArchivedHistory(): void
