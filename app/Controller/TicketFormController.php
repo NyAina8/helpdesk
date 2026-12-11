@@ -99,7 +99,12 @@ class TicketFormController
                 $saved = $this->editor->save($actor, $id === null ? null : (int) $id,
                     $values['titre'], $values['description'], (int) filter_var($values['id_categorie'], FILTER_VALIDATE_INT), (int) filter_var($values['id_priorite'], FILTER_VALIDATE_INT), $token, $version, ['id_client' => $liens['id_client'], 'id_commande' => $liens['id_commande']]);
                 $this->feedback->success($id === null ? 'Ticket créé.' : 'Ticket enregistré.');
-                $this->app->redirect($this->config->baseUrl() . 'tickets/' . $saved . ($query === '' ? '' : '?' . $query), 303);
+                if ($this->app->request()->ajax ?? false) {
+                    $this->app->response()->header('Cache-Control', 'no-store');
+                    $this->app->json(['redirect' => $this->config->baseUrl() . 'tickets/' . $saved . ($query === '' ? '' : '?' . $query)]);
+                } else {
+                    $this->app->redirect($this->config->baseUrl() . 'tickets/' . $saved . ($query === '' ? '' : '?' . $query), 303);
+                }
                 return;
             } catch (\DomainException $exception) {
                 $error = $exception->getMessage();

@@ -70,7 +70,12 @@ final class CommandeController
                         $sauve = $this->identifiant($id);
                     }
                     $this->feedback->success('Commande enregistrée.');
-                    $this->app->redirect($this->url($f, '/' . $sauve), 303);
+                    if ($this->app->request()->ajax ?? false) {
+                        $this->app->response()->header('Cache-Control', 'no-store');
+                        $this->app->json(['redirect' => $this->url($f, '/' . $sauve)]);
+                    } else {
+                        $this->app->redirect($this->url($f, '/' . $sauve), 303);
+                    }
                     return;
                 } catch (DomainException $e) {
                     if (!in_array($e->getCode(), [409, 422], true)) {

@@ -3,7 +3,7 @@
 {% block body %}
 <h1>{{ block('title') }}</h1>
 {% if erreur %}<p role="alert">{{ t(erreur) }}</p>{% endif %}
-<form method="post" data-loading-form>
+<form data-network-form method="post" data-loading-form>
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="jeton" value="{{ jeton }}"><input type="hidden" name="version" value="{{ fiche.version }}">
 <label>{{ t('Client') }} <select name="id_client" required><option value="">{{ t('Choisissez un client actif.') }}</option>{% for c in clients %}<option value="{{ c.id_client }}" {{ fiche.id_client == c.id_client ? 'selected' : '' }}>{{ c.nom }} {{ c.prenom }}</option>{% endfor %}</select></label>
 <button>{{ t('Enregistrer') }}</button><a href="{{ base_url }}commandes?{{ contexte }}">{{ t('Annuler') }}</a>

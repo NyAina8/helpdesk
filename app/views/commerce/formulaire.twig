@@ -6,7 +6,7 @@
 {% block body %}
 <h1>{{ t(edition ? 'Modifier la fiche' : 'Créer une fiche') }} — {{ t(titre_module) }}</h1>
 {% if erreur %}<p id="erreur" role="alert">{{ t(erreur) }}</p>{% endif %}
-<form method="post" action="{{ action_url }}" {% if erreur %}aria-describedby="erreur"{% endif %}>
+<form data-network-form method="post" action="{{ action_url }}" {% if erreur %}aria-describedby="erreur"{% endif %}>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="jeton" value="{{ jeton }}">
     <input type="hidden" name="version" value="{{ version }}">

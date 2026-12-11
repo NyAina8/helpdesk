@@ -48,6 +48,44 @@ class TicketEditorTest extends TestCase
         self::assertSame(date('Y-m-d'), substr((string) $this->db->fetchField('SELECT date_creation FROM ticket'), 0, 10));
     }
 
+    public function testAjaxRetryAfterCommittedCreationReturnsSameDestinationAndStillRequiresCsrf(): void
+    {
+        $token = str_repeat('e', 64);
+        $app = new \flight\Engine();
+        $data = new \flight\util\Collection(['csrf_token' => 'valid', 'submission_token' => $token,
+            'titre' => 'Envoi réseau', 'description' => 'Réponse perdue après enregistrement.', 'id_categorie' => '1', 'id_priorite' => '2']);
+        $request = new \flight\net\Request(['base' => '/', 'url' => '', 'type' => 'text/html', 'method' => 'POST',
+            'ajax' => true, 'data' => $data, 'query' => new \flight\util\Collection()]);
+        $app->map('request', static fn () => $request);
+        $responses = [];
+        $app->map('json', static function (array $result) use (&$responses): void { $responses[] = $result; });
+        $status = 200;
+        $app->map('halt', static function (int $code) use (&$status): void { $status = $code; });
+        $session = $this->createMock(\flight\Session::class);
+        $session->method('get')->willReturnCallback(static function (string $key) use ($token) {
+            return $key === 'utilisateur' ? ['id' => 2] : ($key === 'ticket_forms' ? [$token => time() + 3600] : null);
+        });
+        $session->method('set')->willReturn($session);
+        $session->method('delete')->willReturn($session);
+        $csrf = $this->createMock(\App\Utils\Csrf::class);
+        $csrf->method('verifier')->willReturnCallback(static fn (string $value): bool => $value === 'valid');
+        $controller = new \App\Controller\TicketFormController($app, $session, new \App\Model\Ticket($this->db),
+            new \App\Model\Role($this->db), $this->editor, $csrf, new \App\Utils\Feedback($session),
+            new \Twig\Environment(new \Twig\Loader\FilesystemLoader(dirname(__DIR__, 2) . '/app/views')),
+            new Config(['app' => ['base_url' => '/helpdesk/']]), new \App\Utils\AssociationsCommerciales($this->db));
+        $controller->form(); // Le navigateur ne reçoit pas cette première réponse.
+        $controller->form(); // Même requête et même jeton, sans nouvelle création.
+        self::assertSame([['redirect' => '/helpdesk/tickets/1'], ['redirect' => '/helpdesk/tickets/1']], $responses);
+        self::assertSame('no-store', $app->response()->getHeader('Cache-Control'));
+        self::assertSame(1, (int) $this->db->fetchField('SELECT COUNT(*) FROM ticket'));
+        self::assertSame(1, (int) $this->db->fetchField('SELECT COUNT(*) FROM ticket_soumission'));
+        self::assertSame(1, (int) $this->db->fetchField('SELECT COUNT(*) FROM historique_ticket'));
+        $data['csrf_token'] = 'invalid';
+        $controller->form();
+        self::assertSame(403, $status);
+        self::assertCount(2, $responses);
+    }
+
     public function testOnlyActualChangesCreateHistoryAndStaleEditsAreRejected(): void
     {
         $id = $this->createTicket();

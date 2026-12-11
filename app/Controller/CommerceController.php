@@ -119,7 +119,12 @@ final class CommerceController
                 try {
                     $enregistre = $this->commerce->enregistrer($entite, $this->acteur(), $idFiche, $saisie, $jeton, $version);
                     $this->feedback->success($idFiche === null ? 'Fiche créée.' : 'Fiche enregistrée.');
-                    $this->app->redirect($this->url($entite, '/' . $enregistre, $filtres), 303);
+                    if ($this->app->request()->ajax ?? false) {
+                        $this->app->response()->header('Cache-Control', 'no-store');
+                        $this->app->json(['redirect' => $this->url($entite, '/' . $enregistre, $filtres)]);
+                    } else {
+                        $this->app->redirect($this->url($entite, '/' . $enregistre, $filtres), 303);
+                    }
                     return;
                 } catch (DomainException $erreur) {
                     if (!in_array($erreur->getCode(), [409, 422], true)) {
