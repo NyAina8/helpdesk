@@ -1,6 +1,6 @@
 # HelpDesk
 
-HelpDesk associe l’assistance informatique à la gestion commerciale d’une entreprise de maintenance. La première partie commerciale couvre les clients, les catégories du catalogue et les produits ou services. Les tickets, les comptes, les notifications et la corbeille restent disponibles. L’interface utilise du HTML simple.
+HelpDesk associe l’assistance informatique à la gestion commerciale d’une entreprise de maintenance. La première partie commerciale couvre les clients, les catégories du catalogue et les produits ou services. Les tickets, les comptes, les notifications et la corbeille restent disponibles. L’interface partage une charte responsive entre les vues PHP et Twig : voir [CHARTE_GRAPHIQUE.md](CHARTE_GRAPHIQUE.md) et les [maquettes consultables](docs/maquettes/index.html).
 
 Les commandes disposent de listes filtrées, de brouillons versionnés, de lignes aux prix historiques, de confirmations transactionnelles, d’annulations avec restitution et d’archives restaurables. Les tickets peuvent être associés à un client et à une commande. Le tableau de bord conserve les indicateurs HelpDesk et ajoute les indicateurs commerciaux. Voir le [modèle de données](MODELE_DONNEES.md) et la [passation technique](PARTIE_2_BINOME.md).
 
@@ -49,11 +49,11 @@ Le **visiteur** peut s’inscrire, se connecter, vérifier son adresse ou demand
 
 Un administrateur attribue un rôle dans **Utilisateurs → Modifier le rôle**. La confirmation est protégée par CSRF et journalisée. Seul un compte dont l’adresse e-mail est vérifiée peut recevoir le rôle ADMIN. Le dernier administrateur vérifié ne peut pas être rétrogradé. Les permissions relisent le rôle en base, y compris avec une session déjà ouverte.
 
-Les fiches commerciales sont archivées et restaurées. Une catégorie avec des produits ou services actifs doit être libérée avant son archivage. Un produit restauré doit avoir une catégorie active. Un service a un stock nul au sens SQL (`NULL`). Les prix sont des entiers en ariary. Les références et les prix historiques des lignes de commande sont conservés. Aucun écran de purge commerciale n’est proposé.
+Les fiches commerciales sont archivées et restaurées. Une catégorie avec des produits ou services actifs doit être libérée avant son archivage. Un produit restauré doit avoir une catégorie active. Un service a un stock nul au sens SQL (`NULL`). Les prix sont des entiers en ariary. Les références et les prix historiques des lignes de commande sont conservés. La corbeille commerciale est réservée à l’administrateur : les fiches sans dépendances peuvent être purgées après confirmation, avec conservation du journal. Les commandes, leurs lignes et leurs mouvements de stock sont conservés.
 
 Le propriétaire, la date de création et le statut initial **Ouvert** sont déterminés côté serveur. Un ticket en corbeille ne peut pas être modifié. La création ou modification et son historique sont atomiques ; un enregistrement sans changement n’ajoute aucun événement. Une version du formulaire protège contre l’écrasement d’une modification concurrente. Un identifiant de soumission empêche de créer deux tickets avec le même formulaire.
 
-Le changement réel de statut produit une notification interne pour le propriétaire si ses notifications facultatives sont activées. Les notifications sont consultables et marquables comme lues uniquement par leur destinataire. Désactiver cette préférence masque aussi les alertes prioritaires du tableau de bord ; les confirmations et erreurs indispensables restent affichées. Aucun e-mail métier de changement de statut n’est envoyé.
+Le changement réel de statut produit une notification interne pour le propriétaire si ses notifications facultatives sont activées. Les notifications sont consultables et marquables comme lues uniquement par leur destinataire. Désactiver cette préférence masque aussi les alertes de tickets prioritaires, de stock bas et de commandes en retard du tableau de bord ; les confirmations et erreurs indispensables restent affichées. Aucun e-mail métier de changement de statut n’est envoyé.
 
 Le français est la langue par défaut. Le français et l’anglais s’appliquent aux écrans et messages système. Les contenus saisis par les utilisateurs ne sont pas traduits. La préférence est enregistrée en base par compte et survit à la déconnexion. Les visiteurs peuvent choisir la langue de l’authentification avec `/login?lang=fr` ou `/login?lang=en`.
 
@@ -76,7 +76,7 @@ app/config/         Bootstrap, routes, services et configuration
 app/views/          Vues PHP et Twig
 migrations/         Migrations SQL versionnées
 database/           Schéma de référence et données facultatives de démonstration
-public/             Seule racine web : index, routeur et JavaScript
+public/             Seule racine web : index, routeur, CSS, SVG et JavaScript
 tests/              Tests PHP, JavaScript et HTTP
 output/             Anciens rapports d’audit conservés
 ```
@@ -243,10 +243,11 @@ Le premier seed ajoute les tickets et leurs événements. Le second ajoute les f
 vendor/bin/phpunit
 composer analyse
 composer check
-node --test tests/js/feedback.test.cjs
+node --test tests/js/*.test.cjs
 python3 tests/http/helpdesk_smoke.py
 python3 tests/http/commerce_smoke.py
 python3 tests/http/commandes_smoke.py
+python3 tests/http/search_smoke.py
 ```
 
 `composer check` regroupe PHPUnit et PHPStan niveau 8. Le script HTTP crée ses propres bases SQLite, comptes, sessions et serveur sur un port libre, puis nettoie ses ressources. Il teste aussi une copie de `database/before-ticket-trash-20261205.sqlite` si cette sauvegarde locale est disponible. Il ne migre jamais la base réelle.
@@ -286,7 +287,7 @@ Ne pas recopier `config_sample.php` sur une configuration existante. Comparer le
 - Le renvoi du lien de vérification d’adresse n’a pas de quota dédié. Les demandes de réinitialisation sont limitées à trois par adresse sur 15 minutes glissantes. Les sessions déjà ouvertes restent actives après une réinitialisation.
 - La recherche couvre les variantes courantes du français, sans garantir toutes les variantes Unicode.
 - L’historique d’un ticket n’est pas paginé ; les listes de tickets, utilisateurs (20 comptes par page), corbeille, journal et notifications le sont. Le changement de rôle conserve la page de la liste des utilisateurs.
-- Le fonctionnement natif des formulaires est couvert en HTTP. Le contrôle visuel Chrome avec et sans JavaScript reste nécessaire si les permissions de pilotage du navigateur sont indisponibles.
+- Les parcours natifs sont couverts en HTTP ; le rendu et la récupération réseau ont été testés dans Chrome avec des dimensions émulées. Aucun essai sur téléphone physique, lecteur d’écran ou autre navigateur n’est attesté. Voir le [rapport UI](docs/maquettes/RAPPORT_UI.md).
 - Le projet vise SQLite et une installation universitaire locale à la racine du serveur. Il ne fournit ni API métier publique ni service de notification externe.
 
 Le [guide de passation de la partie 2](PARTIE_2_BINOME.md) décrit les tables, la tarification, les permissions et les tâches restantes. Les audits historiques restent disponibles dans le dépôt.
@@ -301,7 +302,7 @@ L’annulation d’une confirmée restitue les débits historiques, indépendamm
 
 Les prix sont des entiers de 0 à 1 000 000 000 Ar ; les quantités vont de 1 à 1 000 000. Le total calculé est borné à 1 000 000 000 000 000 Ar par commande avant chaque écriture de ligne. Aucun total redondant n’est stocké. Les agrégats du tableau de bord évitent les flottants : au-delà de la borne sûre de nombre de commandes terminées (9 223 sur PHP 64 bits), le montant est remplacé par une invitation à réduire la période.
 
-Seules les commandes terminées ou annulées sont archivables. Archivage et restauration ne changent pas le stock ; aucune purge commerciale n’existe. La fiche commande affiche les tickets accessibles et son historique. La fiche client donne un lien vers ses commandes filtrées dans le périmètre de l’utilisateur et ses vingt derniers tickets accessibles.
+Seules les commandes terminées ou annulées sont archivables. Archivage et restauration ne changent pas le stock ; les commandes ne sont jamais purgées. Les autres fiches commerciales archivées ne sont purgeables par l’administrateur que si aucune dépendance ne les protège. La fiche commande affiche les tickets accessibles et son historique. La fiche client donne un lien vers ses commandes filtrées dans le périmètre de l’utilisateur et ses vingt derniers tickets accessibles.
 
 Une commande choisie dans un ticket impose son client ; si le champ client est vide, le serveur le déduit. Un client différent est refusé. Les associations restent facultatives. Une association archivée déjà présente peut être conservée ; une nouvelle association vers une archive est refusée. Une commande liée à un ticket ne change pas de client avant retrait de ses associations. Un ticket ne révèle pas la référence d’une commande inaccessible.
 
@@ -322,7 +323,7 @@ Après cette simulation, appliquer avec les mêmes contrôles et une nouvelle sa
 ```bash
 python3 tools/migrer_sans_perte.py --appliquer
 composer check
-node --test tests/js/feedback.test.cjs
+node --test tests/js/*.test.cjs
 python3 tests/http/helpdesk_smoke.py
 python3 tests/http/commerce_smoke.py
 python3 tests/http/commandes_smoke.py
@@ -347,4 +348,39 @@ Pour présenter la sécurité du compte, démarrer Mailpit comme indiqué plus h
 2. **Mot de passe oublié.** Faire une demande pour ce compte, ouvrir le lien Mailpit et changer le mot de passe. Le lien est valable 30 minutes et ne sert qu’une fois. Une adresse inconnue reçoit le même message à l’écran.
 3. **Journal des actions sensibles.** Provoquer un échec de connexion sur un compte fictif, puis ouvrir `/admin/journal` avec le compte administrateur de démonstration. Filtrer par action, identifiant utilisateur ou date UTC. Le journal regroupe aussi les changements de rôle, les mises à la corbeille et les suppressions définitives.
 
-Les maquettes UI/UX, la note de recherche sourcée, la justification académique des choix techniques et le suivi d’avancement du binôme sont des livrables universitaires distincts. Leur réalisation n’est pas attestée par les tests fonctionnels. Voir `rapport-adaptation-partie-2.txt` pour les résultats réellement exécutés et les réserves.
+Les [maquettes UI/UX](docs/maquettes/index.html) et la [charte sourcée](CHARTE_GRAPHIQUE.md) sont disponibles. La note de recherche académique, la justification technique et le suivi du binôme sont des livrables distincts ; leur validation humaine n’est pas attestée par les tests fonctionnels. Voir `rapport-adaptation-partie-2.txt` pour les résultats réellement exécutés et les réserves.
+
+
+## Contrôle qualité final — niveau 3, partie 2, étape 5
+
+Contrôle exécuté sur cette version, sans modifier la base réelle ni réécrire l’historique Git. Seules les informations périmées et les limites ci-dessous ont été corrigées dans le README ; aucune anomalie applicative bloquante n’a été détectée.
+
+| Vérification | Résultat effectivement obtenu |
+| --- | --- |
+| Secrets dans Git | 256 fichiers suivis et 568 blobs uniques de 69 commits locaux accessibles par références/reflogs examinés par signatures, affectations sensibles et heuristique d’entropie. Aucun secret réel identifié ; candidats reclassés comme métadonnées HTML, chemins de configuration et extractions de jetons de test. `.env` et `app/config/config.php` sont ignorés. Les hachages des seeds sont des données de démonstration, pas des identifiants de production. |
+| Ancienne base dans l’historique | `database-before-helpdesk-20261205.sqlite`, examinée sur une copie temporaire en lecture seule : uniquement `_migrations` (1 ligne) et `posts` (2 lignes), sans colonne d’identifiants/secrets. Aucune réécriture de Git effectuée. |
+| Permissions | Routes privées sous authentification et POST sous CSRF. Corbeilles, purges et journaux des suppressions/actions sensibles sous contrôle ADMIN ; journal commercial ADMIN/GESTIONNAIRE. Les préférences ciblent l’identifiant de session, pas un identifiant soumis. Les tests complets incluent refus visiteur/employé/gestionnaire, faux identifiant, CSRF et réévaluation des rôles en base. |
+| Installation SQL isolée | Nouvelle base temporaire créée depuis `database/schema.sql`, puis `database/seed.sql` exécuté deux fois. `integrity_check = ok`, aucune clé étrangère orpheline, 13 migrations enregistrées, 3 rôles, 5 catégories, 3 statuts, 4 priorités et aucun compte utilisateur. Base temporaire supprimée. |
+| PHPUnit complet | **134 tests, 1 483 assertions réussis**. |
+| JavaScript complet | **19 tests réussis**, aucun échec. |
+| HTTP HelpDesk | **108 vérifications réussies**. |
+| HTTP commerce | **69 vérifications réussies**. |
+| HTTP commandes | **112 vérifications réussies**, concurrence et stock compris. |
+| HTTP recherche | **9 scénarios de listes réussis**, plus chargement du script. |
+| PHPStan | Niveau 8 : aucune erreur, via `composer analyse -- --debug` pour éviter le serveur de calcul interdit par le sandbox. |
+| Chrome réutilisé | Résultats de la livraison UI, non relancés pour ce contrôle : **316 vérifications UI** en 1440×1000, 768×1024, 390×844 et 320×812 ; **22 vérifications réseau** en 390×844. FR/EN, trois rôles, clavier, contrastes et réponse perdue après enregistrement. Sources : [rapport](docs/maquettes/RAPPORT_UI.md), [mesures](docs/maquettes/mesures.json), galerie et scénarios `tests/browser/`. |
+
+Le contrôle des secrets repose sur des heuristiques locales, pas sur une garantie mathématique ou sur la validation des identifiants auprès de fournisseurs. Il ne couvre pas un historique distant non récupéré. Aucun secret candidat n’a été affiché. Les suites HTTP utilisent leurs propres bases, sessions, caches et serveurs temporaires ; elles ne sont pas des essais humains. Les parcours d’e-mail réels optionnels avec `--mailpit-url` n’ont pas été exécutés lors de ce contrôle.
+
+### Fonctionnalités non terminées et limites de livraison
+
+- Les étapes suivantes, dont l’étape 6, ne sont pas réalisées par ce contrôle. Aucun blocage n’est identifié dans les parcours automatisés du périmètre livré.
+- La reprise réseau avec le même reçu est limitée aux formulaires de tickets, fiches commerciales et commandes. Les autres envois restent natifs, avec prévention hors ligne ; les saisies en mémoire peuvent être perdues lors d’un rechargement ou d’une fermeture volontaire.
+- Le seuil de stock bas de 5 unités et le retard de plus de 7 jours depuis la création d’une commande confirmée sont des repères fixes, pas des seuils personnalisables ni une échéance contractuelle de livraison.
+- Le renvoi de vérification d’adresse n’a pas de quota dédié et une réinitialisation de mot de passe ne révoque pas les autres sessions déjà ouvertes. Les limites SMTP, Unicode, historique non paginé et déploiement en sous-répertoire décrites plus haut restent applicables.
+- Les seeds de démonstration ne conviennent pas à un déploiement public. Ne pas les utiliser pour des comptes réels ; configurer les secrets et HTTPS hors Git.
+- Les retours commerciaux, paiements et notifications métier externes sont hors périmètre. L’absence de purge des commandes et de vidage automatique de corbeille est volontaire.
+
+### Validation humaine restant au binôme
+
+Sur une base de démonstration isolée : essayer les principaux parcours avec les trois rôles, vérifier la lisibilité et les menus sur un **téléphone physique**, puis les formulaires longs et tableaux sur les navigateurs ciblés. Faire une validation avec lecteur d’écran, zoom/espacement du texte et navigation clavier avant toute affirmation de conformité WCAG AA globale. Tester avec Mailpit l’inscription, la réception, l’expiration et l’usage unique des liens de vérification/réinitialisation/changement d’adresse, ainsi que le parcours sans JavaScript dans un navigateur. Vérifier la configuration et la procédure de sauvegarde/restauration avant un éventuel déploiement. Aucune de ces validations humaines n’est déclarée réussie ici.
