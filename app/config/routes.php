@@ -144,6 +144,7 @@ $router->group('', function (Router $router) {
 
             $router->get('/corbeille', [TicketTrashController::class, 'index']);
             $router->get('/journal-suppressions', [TicketTrashController::class, 'journal']);
+            $router->get('/admin/journal', [\App\Controller\JournalAdminController::class, 'index']);
             $router->get('/tickets/@id:[0-9]+/@action:suppression|restauration|purge', [TicketTrashController::class, 'confirm']);
             $router->post('/tickets/@id:[0-9]+/@action:suppression|restauration|purge', [TicketTrashController::class, 'execute']);
 

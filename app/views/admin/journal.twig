@@ -1,0 +1,36 @@
+{% extends 'layout.twig' %}
+{% block title %}{{ t('Journal des actions sensibles') }}{% endblock %}
+{% block body %}
+<h1>{{ block('title') }}</h1>
+<form method="get" action="{{ base_url }}admin/journal">
+    <label>{{ t('Action') }}
+        <select name="action">
+            <option value="">{{ t('Toutes') }}</option>
+            {% for code, libelle in actions %}<option value="{{ code }}"{% if filtres.action == code %} selected{% endif %}>{{ t(libelle) }}</option>{% endfor %}
+        </select>
+    </label>
+    <label>{{ t('Identifiant utilisateur') }} <input type="number" name="utilisateur" min="1" value="{{ filtres.utilisateur }}"></label>
+    <label>{{ t('Date (UTC)') }} <input type="date" name="date" value="{{ filtres.date }}"></label>
+    <button type="submit">{{ t('Filtrer') }}</button>
+    <a href="{{ base_url }}admin/journal">{{ t('Réinitialiser') }}</a>
+</form>
+{% if lignes %}
+<table>
+    <thead><tr><th scope="col">{{ t('Date (UTC)') }}</th><th scope="col">{{ t('Action') }}</th><th scope="col">{{ t('Auteur') }}</th><th scope="col">{{ t('Entité') }}</th><th scope="col">{{ t('Détail') }}</th></tr></thead>
+    <tbody>
+    {% for ligne in lignes %}
+        <tr><td>{{ ligne.date_action }}</td><td>{{ t(actions[ligne.action]) }}</td><td>{{ ligne.id_auteur is null ? '—' : '#' ~ ligne.id_auteur }}</td><td>{{ t(ligne.entite) }}{{ ligne.id_entite is null ? ' —' : ' #' ~ ligne.id_entite }}</td><td>{{ t(ligne.detail) }}</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>{{ t('Aucune action.') }}</p>
+{% endif %}
+{% if pages > 1 %}
+<nav aria-label="{{ t('Pagination') }}">
+    {% if page > 1 %}<a href="?{{ filtres|merge({page: page - 1})|url_encode }}">{{ t('Page précédente') }}</a>{% endif %}
+    <span aria-current="page">{{ page }} / {{ pages }}</span>
+    {% if page < pages %}<a href="?{{ filtres|merge({page: page + 1})|url_encode }}">{{ t('Page suivante') }}</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

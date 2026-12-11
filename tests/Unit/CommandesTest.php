@@ -70,6 +70,8 @@ final class CommandesTest extends TestCase
         $this->refuse(422, fn () => $this->commandes->ligne(1, $id, 3, null, $p, -1));
         $this->commandes->ligne(1, $id, 3, (int) $lignes[1]['id_ligne_commande'], 0, 0);
         self::assertCount(1, $this->commandes->lignes(1, $id));
+        $journal = (new \App\Model\JournalActionsSensibles($this->db))->liste('retrait_ligne', 1, '', 1);
+        self::assertSame([$id], array_column($journal['lignes'], 'id_entite'));
         $this->refuse(422, fn () => Commandes::total([['quantite' => 1000000, 'prix_unitaire_ariary' => 1000000000], ['quantite' => 1, 'prix_unitaire_ariary' => 1]]));
     }
 

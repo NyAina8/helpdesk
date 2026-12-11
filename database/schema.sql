@@ -227,14 +227,19 @@ CREATE TABLE soumission_commerciale (
     id_entite INTEGER NOT NULL CHECK (id_entite > 0)
 );
 
-CREATE TABLE journal_commercial (
+CREATE TABLE "journal_commercial" (
     id_action INTEGER PRIMARY KEY,
-    id_auteur INTEGER NOT NULL REFERENCES utilisateur(id_utilisateur),
+    id_auteur INTEGER REFERENCES utilisateur(id_utilisateur),
     entite TEXT NOT NULL CHECK (entite IN ('client', 'categorie_commerciale', 'produit', 'utilisateur', 'commande')),
-    id_entite INTEGER NOT NULL CHECK (id_entite > 0),
-    action TEXT NOT NULL CHECK (action IN ('creation', 'modification', 'archivage', 'restauration', 'role', 'confirmation', 'terminaison', 'annulation', 'ligne')),
+    id_entite INTEGER CHECK (id_entite > 0),
+    action TEXT NOT NULL CHECK (action IN ('creation', 'modification', 'archivage', 'restauration', 'role', 'confirmation', 'terminaison', 'annulation', 'ligne', 'connexion_echouee')),
     detail TEXT NOT NULL DEFAULT '',
-    date_action TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    date_action TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CHECK (
+        (action = 'connexion_echouee' AND entite = 'utilisateur' AND id_auteur IS NULL
+            AND detail IN ('identifiants', 'limite', 'non_verifie'))
+        OR (action <> 'connexion_echouee' AND id_auteur IS NOT NULL AND id_entite IS NOT NULL)
+    )
 );
 
 CREATE TABLE commande_soumission (
@@ -332,6 +337,7 @@ INSERT INTO _migrations (name, applied_at) VALUES
     ('20261208000000_commerce.sql', strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     ('20261209000000_commandes.sql', strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     ('20261210000000_changement_email.sql', strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
-    ('20261211000000_demandes_reinitialisation.sql', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
+    ('20261211000000_demandes_reinitialisation.sql', strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    ('20261211010000_journal_actions_sensibles.sql', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
 
 COMMIT;

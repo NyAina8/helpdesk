@@ -1,5 +1,6 @@
 import argparse
 import hashlib
+import html
 from html.parser import HTMLParser
 import http.cookiejar
 import json
@@ -219,6 +220,78 @@ def historical_rows(db):
     return rows
 
 
+def journal_admin(base, db, admin, employee, password, check):
+    route = '/admin/journal'
+    check(Client(base).request(route).status == 303, 'Visitor must sign in before accessing sensitive journal')
+    check(employee.request(route).status == 403, 'Employee cannot access sensitive journal')
+    manager_email = 'journal-manager@example.test'
+    db.execute("""INSERT INTO utilisateur(nom,prenom,email,mot_de_passe,email_verifie,id_role)
+        SELECT 'Test','Journal',?,u.mot_de_passe,1,r.id_role FROM utilisateur u
+        CROSS JOIN role r WHERE u.id_utilisateur=3 AND r.libelle='GESTIONNAIRE'""", (manager_email,))
+    db.commit()
+    manager = Client(base).login(manager_email, password)
+    check(manager.request(route).status == 403, 'Manager cannot access sensitive journal')
+
+    attempted_password = secrets.token_urlsafe(22)
+    unknown = 'absent-' + secrets.token_hex(6) + '@example.test'
+    guest = Client(base)
+    guest.request('/login')
+    csrf = guest.field('csrf_token')
+    for _ in range(21):
+        guest.request('/login', {'csrf_token': csrf, 'email': 'user3@example.test', 'mot_de_passe': attempted_password})
+    guest.request('/login', {'csrf_token': csrf, 'email': unknown, 'mot_de_passe': attempted_password})
+    check(db.execute("""SELECT detail,count(*) FROM journal_commercial
+        WHERE action='connexion_echouee' AND id_entite=3 GROUP BY detail ORDER BY detail""").fetchall()
+          == [('identifiants', 5), ('limite', 16)], 'Failed and blocked attempts log only fixed reasons and account ID')
+    check(db.execute("""SELECT detail FROM journal_commercial
+        WHERE action='connexion_echouee' AND id_entite IS NULL""").fetchall() == [('identifiants',)],
+          'Unknown login logs a generic failure without an email')
+    db.execute("DELETE FROM tentative_connexion WHERE email='user3@example.test'")
+    db.commit()
+    Client(base).login('user3@example.test', password)
+    check(db.execute("SELECT count(*) FROM journal_commercial WHERE action='connexion_echouee' AND id_entite=3").fetchone() == (21,),
+          'Successful login does not clear the sensitive journal')
+
+    # Freeze dates in this test database so the date filter is deterministic across midnight.
+    db.execute("""UPDATE journal_commercial SET date_action='2026-12-11 10:00:00'
+        WHERE action='connexion_echouee' AND id_entite=3""")
+    db.execute("""INSERT INTO journal_commercial (entite,id_entite,action,detail,date_action)
+        VALUES ('utilisateur',3,'connexion_echouee','identifiants','2026-12-12 00:00:00')""")
+    db.commit()
+    filters = {'action': 'connexion_echouee', 'utilisateur': '3', 'date': '2026-12-11'}
+    page_url = route + '?' + urllib.parse.urlencode(filters)
+    check(admin.request(page_url).status == 200 and admin.headers.get('Cache-Control') == 'no-store'
+          and admin.body.count('<td>Connexion échouée</td>') == 20, 'Admin filter combines action, user and UTC date on page 1')
+    next_url = html.unescape(re.search(r'<a href="([^"]+)">Page suivante</a>', admin.body)[1])
+    check(urllib.parse.parse_qs(urllib.parse.urlsplit(next_url).query) == {key: [value] for key, value in filters.items()} | {'page': ['2']}
+          and admin.request(route + next_url).status == 200 and admin.body.count('<td>Connexion échouée</td>') == 1,
+          'Page 2 retains the three filters and excludes the next day')
+    check(admin.request(route + '?action=role&utilisateur=1').status == 200 and '<td>Changement de rôle</td>' in admin.body,
+          'Existing role changes are visible in the unified journal')
+    check(admin.request(route + '?action=suppression&utilisateur=1').status == 200 and '<td>Mise à la corbeille</td>' in admin.body
+          and admin.request(route + '?action=purge&utilisateur=1').status == 200 and '<td>Suppression définitive</td>' in admin.body,
+          'Existing ticket trash and purge remain visible after permanent deletion')
+    for query in ('action=unknown', 'utilisateur[]=1', 'date=2026-02-30', 'page=0'):
+        check(admin.request(route + '?' + query).status == 400, 'Invalid journal filter is rejected')
+    db.execute('UPDATE utilisateur SET email_verifie = 0 WHERE id_utilisateur=3')
+    db.commit()
+    guest.request('/login', {'csrf_token': csrf, 'email': 'user3@example.test', 'mot_de_passe': password})
+    check('Veuillez vérifier' in guest.body and db.execute("""SELECT count(*) FROM journal_commercial
+          WHERE action='connexion_echouee' AND id_entite=3 AND detail='non_verifie'""").fetchone() == (1,),
+          'Unverified account refusal is logged with a fixed reason')
+    db.execute('UPDATE utilisateur SET email_verifie = 1 WHERE id_utilisateur=3')
+    db.commit()
+    cookie_handler = next(handler for handler in guest.opener.handlers if isinstance(handler, urllib.request.HTTPCookieProcessor))
+    secrets_to_exclude = (attempted_password, unknown, csrf, *(cookie.value for cookie in cookie_handler.cookiejar))
+    check(admin.request(route + '?action=connexion_echouee').status == 200
+          and all(value not in admin.body for value in secrets_to_exclude)
+          and all(value not in str(db.execute("""SELECT id_auteur,id_entite,entite,action,detail
+            FROM journal_commercial WHERE action='connexion_echouee'""").fetchall()) for value in secrets_to_exclude),
+          'Sensitive journal omits submitted credentials, email, CSRF token and session ID')
+    check(manager.request('/journal-commercial').status == 200 and 'connexion_echouee' not in manager.body,
+          'Manager commercial journal excludes authentication events')
+
+
 def run(serve=False, mailpit_url=None):
     checks = []
     def check(condition, label):
@@ -402,6 +475,7 @@ def run(serve=False, mailpit_url=None):
                     db.rollback()
                 recovered = subprocess.run(locked_command, cwd=ROOT, capture_output=True, text=True, timeout=10)
                 check(recovered.returncode == 0 and db.execute('SELECT COUNT(*) FROM ticket').fetchone()[0] == count_before + 2, 'A new submission succeeds after releasing the SQLite lock')
+                journal_admin(base, db, admin, employee, password, check)
                 if mailpit_url:
                     mailpit_auth(base, mailpit_url, db, check)
                 check((work / 'twig-cache').is_dir(), 'HTTP server uses an isolated Twig cache')

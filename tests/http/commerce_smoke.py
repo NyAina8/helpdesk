@@ -192,6 +192,9 @@ def run():
                 check(manager.request("/produits?page=2&tri=reference&ordre=desc").status == 200 and "Page précédente" in manager.body, "Second page")
                 check(confirm(manager, product_detail + "/archiver").status == 303 and employee.request(product_detail).status == 404,
                       "Archive hides a product")
+                check(admin.request("/admin/journal?action=archivage").status == 200
+                      and "<td>Archivage</td>" in admin.body and "<td>produit #" in admin.body,
+                      "Existing product archive is visible in the sensitive journal")
                 check(confirm(manager, category + "/archiver").status == 303, "Inactive catalogue category can be archived")
                 category_id = int(category.rsplit("/", 1)[1])
                 db.execute(

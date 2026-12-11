@@ -41,6 +41,7 @@ $translate ??= [$translator, 'text'];
                 | <a href="/utilisateurs"><?= htmlspecialchars($translate('Utilisateurs')) ?></a>
                 | <a href="/corbeille"><?= htmlspecialchars($translate('Corbeille')) ?></a>
                 | <a href="/journal-suppressions"><?= htmlspecialchars($translate('Journal des suppressions')) ?></a>
+                | <a href="/admin/journal"><?= htmlspecialchars($translate('Journal des actions sensibles')) ?></a>
             <?php endif; ?>
         </nav>
 

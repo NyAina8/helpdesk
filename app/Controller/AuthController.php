@@ -12,6 +12,7 @@ use App\Model\DemandeReinitialisation;
 use App\Model\Utilisateur;
 use App\Model\TentativeConnexion;
 use App\Model\Jeton;
+use App\Model\JournalActionsSensibles;
 use App\Utils\Mailer;
 
 class AuthController
@@ -25,7 +26,8 @@ class AuthController
         private Mailer $mailer,
         private Feedback $feedback,
         private \App\Utils\Config $config,
-        private DemandeReinitialisation $demandesReinitialisation
+        private DemandeReinitialisation $demandesReinitialisation,
+        private JournalActionsSensibles $journal
     ) {}
 
     private function post(string $nom): string
@@ -76,6 +78,7 @@ class AuthController
         $this->tentative->nettoyer();
 
         if ($this->tentative->estBloquee($email)) {
+            $this->journal->connexionEchouee($email, 'limite');
             $this->app->render('auth/login.php', [
                 'erreur' => 'Trop de tentatives. Réessayez plus tard.'
             ]);
@@ -88,6 +91,7 @@ class AuthController
             !password_verify($motDePasse, $user['mot_de_passe'])) {
 
             $this->tentative->enregistrer($email);
+            $this->journal->connexionEchouee($email, 'identifiants');
 
             $this->app->render('auth/login.php', [
                 'erreur' => 'Identifiants incorrects.'
@@ -98,6 +102,7 @@ class AuthController
         $this->tentative->reinitialiser($email);
 
         if ((int) $user['email_verifie'] !== 1) {
+            $this->journal->connexionEchouee($email, 'non_verifie');
             $this->app->render('auth/login.php', [
                 'erreur' => 'Veuillez vérifier votre adresse e-mail.',
                 'afficherVerification' => true

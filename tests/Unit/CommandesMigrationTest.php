@@ -49,8 +49,15 @@ final class CommandesMigrationTest extends TestCase
         $integrite = $db->prepare('PRAGMA integrity_check');
         $integrite->execute();
         self::assertSame('ok', $integrite->fetchColumn());
+        $integrite->closeCursor();
         self::assertSame([], $db->fetchAll('PRAGMA foreign_key_check'));
         $db->exec("INSERT INTO journal_commercial(id_auteur,entite,id_entite,action) VALUES (1,'commande',1,'confirmation')");
         self::assertSame(2, (int) $db->fetchField('SELECT COUNT(*) FROM journal_commercial'));
+
+        $journal = $db->fetchAll('SELECT * FROM journal_commercial ORDER BY id_action');
+        $db->exec((string) file_get_contents($racine . '/migrations/20261211010000_journal_actions_sensibles.sql'));
+        self::assertEquals($journal, $db->fetchAll('SELECT * FROM journal_commercial ORDER BY id_action'));
+        self::assertSame(1, (int) $db->fetchField('SELECT COUNT(*) FROM journal_commercial_partie1'));
+        self::assertSame([], $db->fetchAll('PRAGMA foreign_key_check'));
     }
 }

@@ -7,6 +7,7 @@ namespace Tests\Unit;
 use App\Controller\AuthController;
 use App\Model\DemandeReinitialisation;
 use App\Model\Jeton;
+use App\Model\JournalActionsSensibles;
 use App\Model\TentativeConnexion;
 use App\Model\Utilisateur;
 use App\Utils\Mailer;
@@ -35,7 +36,7 @@ class AuthRegistrationTest extends TestCase
             $controller = new AuthController($app, $users, $this->createMock(Session::class),
                 $this->createMock(TentativeConnexion::class), $tokens, $this->createMock(Mailer::class),
                 new \App\Utils\Feedback($this->createMock(Session::class)), new \App\Utils\Config([]),
-                $this->createMock(DemandeReinitialisation::class));
+                $this->createMock(DemandeReinitialisation::class), $this->createMock(JournalActionsSensibles::class));
             $controller->register();
             self::assertSame(500, $status);
         } finally {
@@ -58,6 +59,6 @@ class AuthRegistrationTest extends TestCase
         $session = $this->createMock(Session::class);
         (new AuthController($app, $users, $session, $this->createMock(TentativeConnexion::class), $tokens, $mailer,
             new \App\Utils\Feedback($session), new \App\Utils\Config(['app' => ['url' => 'http://127.0.0.1:18080/']]),
-            $this->createMock(DemandeReinitialisation::class)))->register();
+            $this->createMock(DemandeReinitialisation::class), $this->createMock(JournalActionsSensibles::class)))->register();
     }
 }
