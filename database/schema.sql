@@ -261,6 +261,11 @@ CREATE TABLE changement_email (
     empreinte_mot_de_passe TEXT NOT NULL
 );
 
+CREATE TABLE demande_reinitialisation (
+    empreinte_email TEXT NOT NULL,
+    date_demande INTEGER NOT NULL
+);
+
 CREATE INDEX idx_tentative_email_date
 ON tentative_connexion(email, date_tentative);
 
@@ -309,6 +314,12 @@ CREATE INDEX idx_mouvement_produit ON mouvement_stock (id_produit, sens);
 
 CREATE INDEX idx_commande_terminaison ON commande (date_terminaison) WHERE date_terminaison IS NOT NULL;
 
+CREATE INDEX idx_demande_reinitialisation_email_date
+ON demande_reinitialisation (empreinte_email, date_demande);
+
+CREATE INDEX idx_demande_reinitialisation_date
+ON demande_reinitialisation (date_demande);
+
 -- Ces migrations sont déjà représentées dans le schéma ci-dessus.
 INSERT INTO _migrations (name, applied_at) VALUES
     ('20240803000000_create_posts.sql', strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
@@ -320,6 +331,7 @@ INSERT INTO _migrations (name, applied_at) VALUES
     ('20261207010000_internal_notifications.sql', strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     ('20261208000000_commerce.sql', strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     ('20261209000000_commandes.sql', strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
-    ('20261210000000_changement_email.sql', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
+    ('20261210000000_changement_email.sql', strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    ('20261211000000_demandes_reinitialisation.sql', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
 
 COMMIT;

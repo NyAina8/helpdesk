@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Controller\AuthController;
+use App\Model\DemandeReinitialisation;
 use App\Model\Jeton;
 use App\Model\TentativeConnexion;
 use App\Model\Utilisateur;
@@ -33,7 +34,8 @@ class AuthRegistrationTest extends TestCase
             $tokens->expects(self::never())->method('creer');
             $controller = new AuthController($app, $users, $this->createMock(Session::class),
                 $this->createMock(TentativeConnexion::class), $tokens, $this->createMock(Mailer::class),
-                new \App\Utils\Feedback($this->createMock(Session::class)), new \App\Utils\Config([]));
+                new \App\Utils\Feedback($this->createMock(Session::class)), new \App\Utils\Config([]),
+                $this->createMock(DemandeReinitialisation::class));
             $controller->register();
             self::assertSame(500, $status);
         } finally {
@@ -55,6 +57,7 @@ class AuthRegistrationTest extends TestCase
         $mailer->expects(self::once())->method('envoyer')->with('test@example.test', 'Vérification de votre adresse e-mail', "Cliquez sur ce lien :\nhttp://127.0.0.1:18080/verify-email?token=verification-token");
         $session = $this->createMock(Session::class);
         (new AuthController($app, $users, $session, $this->createMock(TentativeConnexion::class), $tokens, $mailer,
-            new \App\Utils\Feedback($session), new \App\Utils\Config(['app' => ['url' => 'http://127.0.0.1:18080/']])))->register();
+            new \App\Utils\Feedback($session), new \App\Utils\Config(['app' => ['url' => 'http://127.0.0.1:18080/']]),
+            $this->createMock(DemandeReinitialisation::class)))->register();
     }
 }

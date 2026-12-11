@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Command\MigrateCommand;
+use App\Model\DemandeReinitialisation;
 use App\Model\Jeton;
 use App\Model\TentativeConnexion;
 use App\Model\Utilisateur;
 use App\Utils\Config;
 use App\Utils\DatabaseFactory;
+use App\Utils\TransactionSqlite;
 use flight\database\SimplePdo;
 use PHPUnit\Framework\TestCase;
 
@@ -131,6 +133,22 @@ class HelpdeskMigrationTest extends TestCase
         self::assertSame(8, (int) $actual->fetchField("SELECT COUNT(*) FROM produit WHERE type='produit' AND stock >= 0"));
         self::assertSame([['integrity_check' => 'ok']], $this->rows($actual, 'PRAGMA integrity_check'));
         self::assertSame([], $this->rows($actual, 'PRAGMA foreign_key_check'));
+    }
+
+    public function testPasswordResetLimitUsesIndependentSlidingWindows(): void
+    {
+        $db = $this->database();
+        $this->migrate($db);
+        $demandes = new DemandeReinitialisation($db, new TransactionSqlite($db));
+        $email = 'inconnu@example.test';
+        self::assertTrue($demandes->autoriser($email, 1000));
+        self::assertTrue($demandes->autoriser($email, 1001));
+        self::assertTrue($demandes->autoriser($email, 1002));
+        self::assertFalse($demandes->autoriser($email, 1899));
+        self::assertTrue($demandes->autoriser('autre@example.test', 1899));
+        self::assertTrue($demandes->autoriser($email, 1900));
+        self::assertFalse($demandes->autoriser($email, 1900));
+        self::assertSame(0, (int) $db->fetchField('SELECT COUNT(*) FROM tentative_connexion'));
     }
 
     public function testExistingSchemaAndDataSurviveAndMissingTableIsRecreated(): void

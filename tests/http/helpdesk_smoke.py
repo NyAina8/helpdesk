@@ -76,16 +76,17 @@ class Client:
         return self
 
 
-def mailpit_auth(base, mailpit_url, check):
+def mailpit_auth(base, mailpit_url, db, check):
     recipient = 'smoke-' + secrets.token_hex(8) + '@example.test'
     new_address = 'change-' + secrets.token_hex(8) + '@example.test'
+    unknown = 'unknown-' + secrets.token_hex(8) + '@example.test'
     password = secrets.token_urlsafe(18)
     client = Client(base)
     captured = set()
     def messages(address=recipient):
         with urllib.request.urlopen(mailpit_url.rstrip('/') + '/api/v1/messages', timeout=5) as response:
             return [message for message in json.load(response)['messages'] if any(item['Address'] == address for item in message.get('To', []))]
-    def link(path, address=recipient):
+    def link(path, address=recipient, token_hash=None):
         for attempt in range(50):
             for message in messages(address):
                 captured.add(message['ID'])
@@ -93,9 +94,18 @@ def mailpit_auth(base, mailpit_url, check):
                     text = json.load(response)['Text']
                 found = re.search(r'https?://[^\s]+' + path + r'\?token=[a-f0-9]+', text)
                 if found:
-                    return urllib.parse.urlsplit(found[0])
+                    url = urllib.parse.urlsplit(found[0])
+                    token = urllib.parse.parse_qs(url.query)['token'][0]
+                    if token_hash is None or hashlib.sha256(token.encode()).hexdigest() == token_hash:
+                        return url
             time.sleep(0.1)
         raise AssertionError('Expected Mailpit message: ' + path)
+
+    def request_reset(address):
+        client.request('/forgot-password')
+        client.request('/forgot-password', {'csrf_token': client.field('csrf_token'), 'email': address})
+        return client.status, re.search(r'<p role="status">.*?</p>', client.body)[0]
+
     try:
         client.request('/register')
         check(client.request('/register', {'csrf_token': client.field('csrf_token'), 'nom': 'Email', 'prenom': 'Test', 'email': recipient, 'mot_de_passe': password, 'confirmation': password}).status == 200, 'Registration submits through HTTP')
@@ -111,16 +121,51 @@ def mailpit_auth(base, mailpit_url, check):
         client.login(recipient, password)
         client.request('/profil')
         client.request('/logout', {'csrf_token': client.field('csrf_token')})
-        client.request('/forgot-password')
-        client.request('/forgot-password', {'csrf_token': client.field('csrf_token'), 'email': recipient})
-        reset = link('/reset-password')
+        initial_messages = len(messages())
+        start = int(time.time())
+        known_response = request_reset(recipient)
+        first_reset = link('/reset-password')
+        first_token = urllib.parse.parse_qs(first_reset.query)['token'][0]
+        account = db.execute('SELECT id_utilisateur, mot_de_passe FROM utilisateur WHERE email = ?', (recipient,)).fetchone()
+        stored = db.execute('SELECT token, date_expiration FROM reinitialisation_mot_de_passe WHERE id_utilisateur = ?', (account[0],)).fetchone()
+        check(re.fullmatch(r'[a-f0-9]{64}', first_token) and stored[0] == hashlib.sha256(first_token.encode()).hexdigest()
+              and start + 1800 <= stored[1] <= int(time.time()) + 1800, 'Reset stores a SHA-256 digest and expires in 1800 seconds')
+        for attempt in range(4):
+            check(request_reset(unknown) == known_response and known_response[0] == 200,
+                  f'Unknown address gets identical response, request {attempt+1}')
+        check(not messages(unknown) and db.execute('SELECT count(*) FROM demande_reinitialisation WHERE empreinte_email = ?',
+              (hashlib.sha256(unknown.encode()).hexdigest(),)).fetchone() == (3,), 'Unknown address has the same quota and receives no mail')
+
+        db.execute('UPDATE reinitialisation_mot_de_passe SET date_expiration = ? WHERE id_utilisateur = ?',
+                   (int(time.time()), account[0]))
+        db.commit()
+        client.request(first_reset.path + '?' + first_reset.query)
+        check('Lien invalide ou expiré.' in client.body, 'Expired token does not open the reset form')
+        expired_password = secrets.token_urlsafe(18)
+        expired_data = {'csrf_token': client.field('csrf_token'), 'token': first_token,
+                        'mot_de_passe': expired_password, 'confirmation': expired_password}
+        check('Lien invalide ou expiré.' in client.request('/reset-password', expired_data).body
+              and db.execute('SELECT mot_de_passe FROM utilisateur WHERE id_utilisateur = ?', (account[0],)).fetchone() == (account[1],),
+              'Expired token cannot change the stored password')
+
+        check(request_reset(' ' + recipient.upper() + ' ') == known_response
+              and request_reset(recipient) == known_response, 'First three requests share the same case-insensitive quota')
+        current_hash = db.execute('SELECT token FROM reinitialisation_mot_de_passe WHERE id_utilisateur = ?', (account[0],)).fetchone()[0]
+        check(request_reset(recipient) == known_response and len(messages()) == initial_messages + 3
+              and db.execute('SELECT token FROM reinitialisation_mot_de_passe WHERE id_utilisateur = ?', (account[0],)).fetchone() == (current_hash,),
+              'Fourth request sends no mail, retains the last token and keeps the same response')
+        reset = link('/reset-password', token_hash=current_hash)
         client.request(reset.path + '?' + reset.query)
         new_password = secrets.token_urlsafe(18)
         reset_data = {'csrf_token': client.field('csrf_token'), 'token': urllib.parse.parse_qs(reset.query)['token'][0], 'mot_de_passe': new_password, 'confirmation': 'different'}
         check('Mot de passe invalide' in client.request('/reset-password', reset_data).body, 'Reset rejects mismatching confirmation')
         reset_data['confirmation'] = new_password
         check(client.request('/reset-password', reset_data).status == 303, 'Mailpit reset completes by POST')
-        check('Lien invalide ou expiré.' in client.request(reset.path + '?' + reset.query).body, 'Reset token is single-use')
+        check(db.execute('SELECT count(*) FROM reinitialisation_mot_de_passe WHERE id_utilisateur = ?', (account[0],)).fetchone() == (0,),
+              'A successful reset consumes the stored token')
+        client.request('/login')
+        replay = {**reset_data, 'csrf_token': client.field('csrf_token')}
+        check('Lien invalide ou expiré.' in client.request('/reset-password', replay).body, 'Reset token is single-use')
         client.login(recipient, new_password)
         check(client.request('/profil').status == 200, 'New password authenticates verified account')
 
@@ -152,12 +197,12 @@ def mailpit_auth(base, mailpit_url, check):
               and 'Identifiants incorrects.' in former.body, 'Old address can no longer sign in')
         check(Client(base).login(new_address, new_password).request('/profil').status == 200, 'New address signs in without a separate verification')
     finally:
-        captured.update(message['ID'] for message in messages() + messages(new_address))
+        captured.update(message['ID'] for address in (recipient, new_address, unknown) for message in messages(address))
         if captured:
             request = urllib.request.Request(mailpit_url.rstrip('/') + '/api/v1/messages', data=json.dumps({'IDs': sorted(captured)}).encode(), headers={'Content-Type': 'application/json'}, method='DELETE')
             with urllib.request.urlopen(request, timeout=5) as response:
                 response.read()
-            check(not messages() and not messages(new_address), 'Only test Mailpit messages removed')
+            check(not messages() and not messages(new_address) and not messages(unknown), 'Only test Mailpit messages removed')
 
 
 def historical_rows(db):
@@ -358,7 +403,7 @@ def run(serve=False, mailpit_url=None):
                 recovered = subprocess.run(locked_command, cwd=ROOT, capture_output=True, text=True, timeout=10)
                 check(recovered.returncode == 0 and db.execute('SELECT COUNT(*) FROM ticket').fetchone()[0] == count_before + 2, 'A new submission succeeds after releasing the SQLite lock')
                 if mailpit_url:
-                    mailpit_auth(base, mailpit_url, check)
+                    mailpit_auth(base, mailpit_url, db, check)
                 check((work / 'twig-cache').is_dir(), 'HTTP server uses an isolated Twig cache')
                 check('PHP Fatal' not in (work / 'server.log').read_text(), 'No fatal PHP errors in server log')
                 print(json.dumps({'checks': len(checks), 'passed': checks}, ensure_ascii=False, indent=2), flush=True)

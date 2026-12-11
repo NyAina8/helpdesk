@@ -8,6 +8,7 @@ use App\Utils\Feedback;
 
 use flight\Engine;
 use flight\Session;
+use App\Model\DemandeReinitialisation;
 use App\Model\Utilisateur;
 use App\Model\TentativeConnexion;
 use App\Model\Jeton;
@@ -23,7 +24,8 @@ class AuthController
         private Jeton $jeton,
         private Mailer $mailer,
         private Feedback $feedback,
-        private \App\Utils\Config $config
+        private \App\Utils\Config $config,
+        private DemandeReinitialisation $demandesReinitialisation
     ) {}
 
     private function post(string $nom): string
@@ -263,10 +265,12 @@ class AuthController
     public function forgotPassword(): void
     {
         $email = strtolower(trim($this->post('email')));
-        $user = $this->utilisateur->findByEmail($email);
-
-        if ($user !== null) {
-            $this->envoyerLien($user, 'reset');
+        if (strlen($email) <= 254 && filter_var($email, FILTER_VALIDATE_EMAIL) !== false
+            && $this->demandesReinitialisation->autoriser($email)) {
+            $user = $this->utilisateur->findByEmail($email);
+            if ($user !== null) {
+                $this->envoyerLien($user, 'reset');
+            }
         }
 
         $this->app->render('auth/email.php', [
