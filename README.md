@@ -283,7 +283,7 @@ Ne pas recopier `config_sample.php` sur une configuration existante. Comparer le
 ## Limites connues
 
 - SMTP est configuré pour Mailpit local ; un déploiement public demande sa propre configuration et HTTPS.
-- Le renvoi des e-mails n’a pas de limitation spécifique ; la réinitialisation ne révoque pas toutes les sessions déjà ouvertes.
+- Le renvoi du lien de vérification d’adresse n’a pas de quota dédié. Les demandes de réinitialisation sont limitées à trois par adresse sur 15 minutes glissantes. Les sessions déjà ouvertes restent actives après une réinitialisation.
 - La recherche couvre les variantes courantes du français, sans garantir toutes les variantes Unicode.
 - L’historique d’un ticket n’est pas paginé ; les listes de tickets, utilisateurs (20 comptes par page), corbeille, journal et notifications le sont. Le changement de rôle conserve la page de la liste des utilisateurs.
 - Le fonctionnement natif des formulaires est couvert en HTTP. Le contrôle visuel Chrome avec et sans JavaScript reste nécessaire si les permissions de pilotage du navigateur sont indisponibles.
@@ -340,5 +340,11 @@ DB_SQLITE_PATH=/tmp/helpdesk-demo-unique.sqlite composer start
 ```
 
 Pour le parcours enseignant, se connecter avec le compte employé fictif, créer un client, une commande et ses lignes, filtrer la liste, puis tenter `/utilisateurs` (403). Confirmer la commande. Le gestionnaire peut la terminer, l’archiver avec confirmation ou annuler l’écran sans mutation, puis consulter les indicateurs et le journal. L’inscription reste testable sur cette base ; la vérification du mail exige Mailpit.
+
+Pour présenter la sécurité du compte, démarrer Mailpit comme indiqué plus haut et vérifier que `APP_URL` correspond à l’adresse ouverte dans le navigateur.
+
+1. **Vérification de l’adresse.** Inscrire un compte fictif, puis ouvrir le lien reçu dans l’interface Mailpit et confirmer l’adresse.
+2. **Mot de passe oublié.** Faire une demande pour ce compte, ouvrir le lien Mailpit et changer le mot de passe. Le lien est valable 30 minutes et ne sert qu’une fois. Une adresse inconnue reçoit le même message à l’écran.
+3. **Journal des actions sensibles.** Provoquer un échec de connexion sur un compte fictif, puis ouvrir `/admin/journal` avec le compte administrateur de démonstration. Filtrer par action, identifiant utilisateur ou date UTC. Le journal regroupe aussi les changements de rôle, les mises à la corbeille et les suppressions définitives.
 
 Les maquettes UI/UX, la note de recherche sourcée, la justification académique des choix techniques et le suivi d’avancement du binôme sont des livrables universitaires distincts. Leur réalisation n’est pas attestée par les tests fonctionnels. Voir `rapport-adaptation-partie-2.txt` pour les résultats réellement exécutés et les réserves.
