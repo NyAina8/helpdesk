@@ -269,7 +269,7 @@ final class CommerceController
             'q' => mb_substr(trim($this->get('q')), 0, 200),
             'type' => in_array($type, $entite->types(), true) ? $type : '',
             'categorie' => $categorie,
-            'disponibilite' => in_array($disponibilite, ['disponible', 'indisponible'], true) ? $disponibilite : '',
+            'disponibilite' => in_array($disponibilite, ['disponible', 'indisponible', 'stock_bas'], true) ? $disponibilite : '',
             'tri' => in_array($tri, $entite->tris(), true) ? $tri : 'nom',
             'ordre' => $this->get('ordre') === 'desc' ? 'desc' : 'asc',
             'page' => max(1, $this->entier($this->get('page'))),

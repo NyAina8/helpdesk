@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Model;
 
 use App\Utils\TransactionSqlite;
+use App\Utils\AlertesCommerciales;
 use DomainException;
 use flight\database\SimplePdo;
 use PDO;
@@ -69,6 +70,9 @@ final class Commerce
                 $conditions[] = $disponible;
             } elseif ($filtres['disponibilite'] === 'indisponible') {
                 $conditions[] = 'NOT ' . $disponible;
+            } elseif ($filtres['disponibilite'] === 'stock_bas') {
+                $this->autoriser($role, $entite, 'modifier');
+                $conditions[] = AlertesCommerciales::stockBasSql('e');
             }
         }
         $from = $this->source($entite);

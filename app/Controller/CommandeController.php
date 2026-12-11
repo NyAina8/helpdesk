@@ -156,7 +156,7 @@ final class CommandeController
     {
         $q = $this->app->request()->query;
         $f = [];
-        foreach (['q', 'statut', 'client', 'tri', 'ordre', 'page', 'archives', 'debut', 'fin'] as $cle) {
+        foreach (['q', 'statut', 'client', 'tri', 'ordre', 'page', 'archives', 'debut', 'fin', 'retard'] as $cle) {
             $v = $q[$cle];
             if ($v !== null && !is_string($v)) {
                 throw new DomainException('Filtres invalides.', 400);
@@ -166,6 +166,7 @@ final class CommandeController
         if (strlen($f['q']) > 200 || !mb_check_encoding($f['q'], 'UTF-8')
             || ($f['statut'] !== '' && !in_array($f['statut'], Commandes::STATUTS, true))
             || ($f['tri'] !== '' && !in_array($f['tri'], Commandes::TRIS, true))
+            || !in_array($f['retard'], ['', '0', '1'], true)
             || !in_array($f['ordre'], ['', 'asc', 'desc'], true) || !in_array($f['archives'], ['', '0', '1'], true)) {
             throw new DomainException('Filtres invalides.', 400);
         }

@@ -479,5 +479,17 @@
   "Détail quotidien des commandes": "Daily order counts",
   "utilisateur(s).": "user(s).",
   "Pagination": "Pagination",
-  "Page": "Page"
+  "Page": "Page",
+  "Stock bas (0 à 5 unités)": "Low stock (0 to 5 units)",
+  "En retard : confirmées, créées depuis plus de 7 jours": "Overdue: confirmed, created more than 7 days ago",
+  "Alertes commerciales : situation actuelle, indépendamment de la période sélectionnée.": "Commercial alerts: current situation, regardless of the selected period.",
+  "produit(s) en stock bas": "product(s) with low stock",
+  "unités, ruptures incluses": "units, including out of stock",
+  "Consulter les produits concernés": "View affected products",
+  "Aucun produit en stock bas.": "No products with low stock.",
+  "commande(s) en retard": "overdue order(s)",
+  "confirmées, créées depuis plus de": "confirmed, created more than",
+  "jours (repère de suivi, sans échéance contractuelle).": "days ago (follow-up guideline, no contractual deadline).",
+  "Consulter les commandes concernées": "View affected orders",
+  "Aucune commande en retard.": "No overdue orders."
 }

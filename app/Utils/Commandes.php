@@ -244,11 +244,16 @@ final class Commandes
      * @param array<string,mixed> $f
      * @return array{lignes:list<array<string,mixed>>,total:int,page:int,pages:int}
      */
-    public function liste(int $acteur, array $f): array
+    public function liste(int $acteur, array $f, ?\DateTimeImmutable $maintenant = null): array
     {
         $this->filtres($acteur, $f);
         $where = [!empty($f['archives']) ? 'o.date_suppression IS NOT NULL' : 'o.date_suppression IS NULL'];
         $params = [];
+        if (($f['retard'] ?? '') === '1') {
+            $where[] = AlertesCommerciales::retardSql();
+            $params[] = ($maintenant ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC')))
+                ->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+        }
         if ($this->roles->nom($acteur) === 'EMPLOYE') {
             $where[] = 'o.id_createur=?';
             $params[] = $acteur;

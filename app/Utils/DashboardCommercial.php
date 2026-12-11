@@ -46,7 +46,8 @@ class DashboardCommercial
             $commandesParJour[(string) $s['jour']] += $nombre;
         }
         $madagascar = new DateTimeZone('Indian/Antananarivo');
-        $debutJour = ($maintenant ?? new DateTimeImmutable('now', $madagascar))->setTimezone($madagascar)->setTime(0, 0);
+        $maintenant = $maintenant ?? new DateTimeImmutable('now', $utc);
+        $debutJour = $maintenant->setTimezone($madagascar)->setTime(0, 0);
         $finJour = $debutJour->modify('+1 day');
         // SQLite enregistre les dates de création en UTC.
         $stmt = $this->db->prepare("SELECT COUNT(*) FROM commande o WHERE o.date_suppression IS NULL AND o.date_creation>=? AND o.date_creation<? $scope");
@@ -67,7 +68,16 @@ class DashboardCommercial
         $clients = $global ? (int) $this->db->fetchField('SELECT COUNT(*) FROM client WHERE date_suppression IS NULL') : null;
         $produits = $global ? (int) $this->db->fetchField('SELECT COUNT(*) FROM produit p JOIN categorie_commerciale c USING(id_categorie_commerciale) WHERE p.date_suppression IS NULL AND c.date_suppression IS NULL AND p.actif=1') : null;
         $ruptures = $global ? (int) $this->db->fetchField("SELECT COUNT(*) FROM produit p JOIN categorie_commerciale c USING(id_categorie_commerciale) WHERE p.type='produit' AND p.stock=0 AND p.actif=1 AND p.date_suppression IS NULL AND c.date_suppression IS NULL") : null;
-        return ['statuts' => $statuts, 'total' => array_sum($statuts), 'commandes_par_jour' => $commandesParJour,
+        $stockBas = null;
+        if ($global) {
+            $stockBas = (int) $this->db->fetchField('SELECT COUNT(*) FROM produit p JOIN categorie_commerciale c USING(id_categorie_commerciale) WHERE ' . AlertesCommerciales::stockBasSql());
+        }
+        $stmt = $this->db->prepare('SELECT COUNT(*) FROM commande o WHERE ' . AlertesCommerciales::retardSql() . $scope);
+        $stmt->execute([$maintenant->setTimezone($utc)->format('Y-m-d H:i:s')]);
+        $retards = (int) $stmt->fetchColumn();
+        return ['stock_bas' => $stockBas, 'retards' => $retards,
+            'seuil_stock_bas' => AlertesCommerciales::SEUIL_STOCK_BAS, 'delai_retard_jours' => AlertesCommerciales::DELAI_RETARD_JOURS,
+            'statuts' => $statuts, 'total' => array_sum($statuts), 'commandes_par_jour' => $commandesParJour,
             'commandes_du_jour' => $commandesDuJour, 'montant' => $montant, 'clients' => $clients,
             'produits' => $produits, 'ruptures' => $ruptures, 'global' => $global];
     }

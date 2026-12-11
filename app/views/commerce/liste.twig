@@ -33,6 +33,7 @@
         <option value="">{{ t('Toutes') }}</option>
         <option value="disponible" {{ filtres.disponibilite == 'disponible' ? 'selected' : '' }}>{{ t('Disponible') }}</option>
         <option value="indisponible" {{ filtres.disponibilite == 'indisponible' ? 'selected' : '' }}>{{ t('Indisponible') }}</option>
+        {% if permissions.modifier %}<option value="stock_bas" {{ filtres.disponibilite == 'stock_bas' ? 'selected' : '' }}>{{ t('Stock bas (0 à 5 unités)') }}</option>{% endif %}
     </select>
     {% endif %}
     {% set libelles_tri = {nom: 'Nom', date_creation: 'Date de création', reference: 'Référence', prix_ariary: 'Prix en ariary', stock: 'Stock'} %}

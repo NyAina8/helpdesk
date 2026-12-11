@@ -20,7 +20,7 @@ use Twig\Loader\FilesystemLoader;
 class HomeControllerTest extends TestCase
 {
     /** @param array<string,mixed> $query */
-    private function controller(Engine $app, Ticket $ticket, bool $admin, array $query, bool $guest = false, bool $notifications = true): HomeController
+    private function controller(Engine $app, Ticket $ticket, bool $admin, array $query, bool $guest = false, bool $notifications = true, bool $sansAlertes = false): HomeController
     {
         $session = $this->createMock(Session::class);
         $session->method('get')->willReturn($guest ? null : ['id' => 2, 'prenom' => '<script>']);
@@ -41,6 +41,7 @@ class HomeControllerTest extends TestCase
         $profiles->method('get')->willReturn(['notifications' => $notifications ? 1 : 0]);
         $commerce = $this->createMock(\App\Utils\DashboardCommercial::class);
         $commerce->method('indicateurs')->willReturn([
+            'stock_bas' => $admin ? ($sansAlertes ? 0 : 2) : null, 'retards' => $sansAlertes ? 0 : 3, 'seuil_stock_bas' => 5, 'delai_retard_jours' => 7,
             'global' => $admin, 'clients' => 0, 'produits' => 0, 'ruptures' => 0, 'montant' => 0, 'total' => $admin ? 0 : 2,
             'commandes_du_jour' => $admin ? 0 : 4, 'statuts' => [],
             'commandes_par_jour' => $admin ? ['2026-12-01' => 0] : ['2026-12-01' => 2, '2026-12-02' => 0, '2026-12-03' => 0],
@@ -64,6 +65,10 @@ class HomeControllerTest extends TestCase
         self::assertStringContainsString('2 ticket(s) de priorité', $html);
         self::assertStringContainsString('tickets?debut=2026-12-01&amp;fin=2026-12-03', $html);
         self::assertStringContainsString('attention=1', $html);
+        self::assertStringContainsString('3 commande(s) en retard', $html);
+        self::assertStringContainsString('href="/helpdesk/commandes?retard=1"', $html);
+        self::assertStringContainsString('<span aria-hidden="true">⏱</span>', $html);
+        self::assertStringNotContainsString('produits?disponibilite=stock_bas', $html);
         self::assertStringContainsString('statut=3', $html);
         self::assertStringContainsString('Critique : 3', $html);
         self::assertStringContainsString('Source :', $html);
@@ -86,6 +91,9 @@ class HomeControllerTest extends TestCase
         $html = $app->response()->getBody();
         self::assertStringContainsString('Aucun ticket créé', $html);
         self::assertStringContainsString('Gérer la corbeille', $html);
+        self::assertStringContainsString('2 produit(s) en stock bas', $html);
+        self::assertStringContainsString('href="/helpdesk/produits?disponibilite=stock_bas"', $html);
+        self::assertStringContainsString('<span aria-hidden="true">⚠</span>', $html);
         self::assertStringContainsString('<dt>Commandes du jour</dt><dd>0</dd>', $html);
         self::assertStringContainsString('<circle cx="280" cy="130"', $html);
         self::assertStringNotContainsString('<polyline', $html);
@@ -103,7 +111,22 @@ class HomeControllerTest extends TestCase
         self::assertStringContainsString('Notifications désactivées', $html);
         self::assertStringContainsString('/helpdesk/profil', $html);
         self::assertStringNotContainsString('2 ticket(s) de priorité', $html);
+        self::assertStringNotContainsString('commande(s) en retard', $html);
+        self::assertStringNotContainsString('produits?disponibilite=stock_bas', $html);
         self::assertStringContainsString('Critique : 2', $html);
+    }
+
+    public function testEmptyCommercialAlertsDoNotLinkToUnrelatedLists(): void
+    {
+        $app = new Engine();
+        $ticket = $this->createMock(Ticket::class);
+        $ticket->method('dashboard')->willReturn([]);
+        $this->controller($app, $ticket, true, [], false, true, true)->index();
+        $html = $app->response()->getBody();
+        self::assertStringContainsString('Aucun produit en stock bas.', $html);
+        self::assertStringContainsString('Aucune commande en retard.', $html);
+        self::assertStringNotContainsString('produits?disponibilite=stock_bas', $html);
+        self::assertStringNotContainsString('commandes?retard=1', $html);
     }
 
     public function testInvalidPeriodDoesNotQueryDatabase(): void

@@ -9,6 +9,7 @@
 <label>{{ t('Recherche') }} <input type="search" name="q" value="{{ filtres.q }}" maxlength="200" data-search-input></label>
 <label>{{ t('Client') }} <select name="client"><option value="">{{ t('Tous') }}</option>{% for c in clients %}<option value="{{ c.id_client }}" {{ filtres.client == c.id_client ? 'selected' : '' }}>{{ c.nom }} {{ c.prenom }}</option>{% endfor %}</select></label>
 <label>{{ t('Statut') }} <select name="statut"><option value="">{{ t('Tous') }}</option>{% for s in statuts %}<option {{ s == filtres.statut ? 'selected' : '' }} value="{{ s }}">{{ t(s) }}</option>{% endfor %}</select></label>
+<label><input type="checkbox" name="retard" value="1" {{ filtres.retard == '1' ? 'checked' : '' }}> {{ t('En retard : confirmées, créées depuis plus de 7 jours') }}</label>
 <label>{{ t('Du') }} <input type="date" name="debut" value="{{ filtres.debut }}"></label><label>{{ t('Au') }} <input type="date" name="fin" value="{{ filtres.fin }}"></label>
 <label>{{ t('Tri') }} <select name="tri">{% for s in tris %}<option value="{{ s }}" {{ s == filtres.tri ? 'selected' : '' }}>{{ t(s) }}</option>{% endfor %}</select></label>
 <label>{{ t('Ordre') }} <select name="ordre"><option value="desc" {{ filtres.ordre != 'asc' ? 'selected' : '' }}>{{ t('Décroissant') }}</option><option value="asc" {{ filtres.ordre == 'asc' ? 'selected' : '' }}>{{ t('Croissant') }}</option></select></label>

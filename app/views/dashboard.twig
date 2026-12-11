@@ -27,10 +27,23 @@
     {% if not notifications %}
         <p>{{ t('Notifications désactivées.') }} <a href="{{ base_url }}profil">{{ t('Modifier mes préférences') }}</a></p>
     {% elseif attention > 0 %}
-        <p><strong>{{ attention }} {{ t('ticket(s) de priorité haute ou critique non résolu(s)') }}</strong> {{ t('parmi les tickets créés sur la période.') }}
+        <p><span aria-hidden="true">⚠</span> <strong>{{ attention }} {{ t('ticket(s) de priorité haute ou critique non résolu(s)') }}</strong> {{ t('parmi les tickets créés sur la période.') }}
         <a href="{{ base_url }}tickets?{{ alertQuery }}">{{ t('Consulter les tickets concernés') }}</a></p>
     {% else %}
         <p role="status">{{ t('Aucun ticket de priorité haute ou critique non résolu sur cette période.') }}</p>
+    {% endif %}
+    {% if notifications %}
+    <p>{{ t('Alertes commerciales : situation actuelle, indépendamment de la période sélectionnée.') }}</p>
+    {% if commerce.global %}
+        {% if commerce.stock_bas > 0 %}
+        <p><span aria-hidden="true">⚠</span> <strong>{{ commerce.stock_bas }} {{ t('produit(s) en stock bas') }}</strong> (0–{{ commerce.seuil_stock_bas }} {{ t('unités, ruptures incluses') }}).
+        <a href="{{ base_url }}produits?disponibilite=stock_bas">{{ t('Consulter les produits concernés') }}</a></p>
+        {% else %}<p role="status">{{ t('Aucun produit en stock bas.') }}</p>{% endif %}
+    {% endif %}
+    {% if commerce.retards > 0 %}
+        <p><span aria-hidden="true">⏱</span> <strong>{{ commerce.retards }} {{ t('commande(s) en retard') }}</strong> — {{ t('confirmées, créées depuis plus de') }} {{ commerce.delai_retard_jours }} {{ t('jours (repère de suivi, sans échéance contractuelle).') }}
+        <a href="{{ base_url }}commandes?retard=1">{{ t('Consulter les commandes concernées') }}</a></p>
+    {% else %}<p role="status">{{ t('Aucune commande en retard.') }}</p>{% endif %}
     {% endif %}
 </section>
 <section aria-labelledby="graphiques">
