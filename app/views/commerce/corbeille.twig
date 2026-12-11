@@ -1,0 +1,16 @@
+{% extends 'tickets/trash_layout.twig' %}
+{% block title %}{{ t('Corbeille commerciale') }}{% endblock %}
+{% block body %}
+<h1>{{ t('Corbeille commerciale') }}</h1>
+<p>Les restaurations conservent les liens et l’historique. Restaurez la catégorie avant son produit. Les commandes terminées ou annulées retrouvent leur état sans mouvement de stock ; leurs références archivées restent conservées. Aucune fiche liée n’est restaurée automatiquement.</p>
+<p>Les commandes sont conservées pour l’historique commercial. Les autres fiches ne peuvent être supprimées définitivement que si aucune donnée ne les référence. Aucun vidage automatique.</p>
+<p><a href="{{ base_url }}corbeille">{{ t('Corbeille des tickets') }}</a> · <a href="{{ base_url }}journal-commercial">{{ t('Journal commercial') }}</a></p>
+{% if lignes is empty %}<p>{{ t('Aucune fiche archivée.') }}</p>{% else %}
+<table><thead><tr><th>Type</th><th>Fiche</th><th>Archivage (UTC)</th><th>Actions</th></tr></thead><tbody>
+{% for ligne in lignes %}<tr><td>{{ ligne.module }}</td><td>{{ ligne.libelle }}</td><td>{{ ligne.date_suppression }}</td><td>
+<a href="{{ base_url }}{{ ligne.module }}/{{ ligne.id }}/restaurer?archives=1">{{ t('Restaurer') }}</a>
+{% if ligne.module != 'commandes' %}<a href="{{ base_url }}corbeille/{{ ligne.module }}/{{ ligne.id }}/purge">{{ t('Supprimer définitivement') }}</a>{% endif %}
+</td></tr>{% endfor %}
+</tbody></table>{% endif %}
+<nav aria-label="Pagination">{% if page > 1 %}<a href="?page={{ page - 1 }}">{{ t('Page précédente') }}</a>{% endif %} {% if suite %}<a href="?page={{ page + 1 }}">{{ t('Page suivante') }}</a>{% endif %}</nav>
+{% endblock %}

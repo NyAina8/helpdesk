@@ -143,6 +143,9 @@ $router->group('', function (Router $router) {
         $router->group('', function (Router $router) {
 
             $router->get('/corbeille', [TicketTrashController::class, 'index']);
+            $router->get('/corbeille/commerce', [\App\Controller\CorbeilleCommercialeController::class, 'index']);
+            $router->get('/corbeille/@module:clients|categories-commerciales|produits/@id:[0-9]+/purge', [\App\Controller\CorbeilleCommercialeController::class, 'purge']);
+            $router->post('/corbeille/@module:clients|categories-commerciales|produits/@id:[0-9]+/purge', [\App\Controller\CorbeilleCommercialeController::class, 'purge']);
             $router->get('/journal-suppressions', [TicketTrashController::class, 'journal']);
             $router->get('/admin/journal', [\App\Controller\JournalAdminController::class, 'index']);
             $router->get('/tickets/@id:[0-9]+/@action:suppression|restauration|purge', [TicketTrashController::class, 'confirm']);

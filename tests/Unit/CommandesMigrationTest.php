@@ -58,6 +58,8 @@ final class CommandesMigrationTest extends TestCase
         $db->exec((string) file_get_contents($racine . '/migrations/20261211010000_journal_actions_sensibles.sql'));
         self::assertEquals($journal, $db->fetchAll('SELECT * FROM journal_commercial ORDER BY id_action'));
         self::assertSame(1, (int) $db->fetchField('SELECT COUNT(*) FROM journal_commercial_partie1'));
+        $db->exec((string) file_get_contents($racine . '/migrations/20261211020000_corbeille_commerciale.sql'));
+        self::assertEquals($journal, $db->fetchAll('SELECT * FROM journal_commercial ORDER BY id_action'));
         self::assertSame([], $db->fetchAll('PRAGMA foreign_key_check'));
     }
 }

@@ -117,7 +117,8 @@ final class Commerce
                 $stmt->execute([$jeton, $acteur, $entite->value]);
                 $dejaCree = $stmt->fetchColumn();
                 if ($dejaCree !== false) {
-                    if ($this->trouver($entite, (int) $dejaCree)['date_suppression'] ?? null) {
+                    $precedente = $this->trouver($entite, (int) $dejaCree);
+                    if ($precedente === null || $precedente['date_suppression'] !== null) {
                         throw new DomainException('Cette fiche est archivée.', 409);
                     }
                     return (int) $dejaCree;
@@ -125,7 +126,14 @@ final class Commerce
                 $this->verifierReferences($entite, $valeurs, null);
                 $champs = implode(', ', $entite->champs());
                 $params = implode(', ', array_fill(0, count($valeurs), '?'));
-                $stmt = $this->db->prepare("INSERT INTO {$entite->value} ($champs) VALUES ($params)");
+                $stmt = $this->db->prepare("SELECT COALESCE(MAX(id),0)+1 FROM (
+                    SELECT {$entite->identifiant()} AS id FROM {$entite->value}
+                    UNION ALL SELECT id_entite FROM journal_commercial WHERE entite=?
+                    UNION ALL SELECT id_entite FROM soumission_commerciale WHERE entite=?
+                )");
+                $stmt->execute([$entite->value, $entite->value]);
+                $nouvelId = (int) $stmt->fetchColumn();
+                $stmt = $this->db->prepare("INSERT INTO {$entite->value} ({$entite->identifiant()}, $champs) VALUES ($nouvelId, $params)");
                 $stmt->execute(array_values($valeurs));
                 $id = (int) $this->db->lastInsertId();
                 $stmt = $this->db->prepare('INSERT INTO soumission_commerciale (jeton, id_utilisateur, entite, id_entite) VALUES (?, ?, ?, ?)');

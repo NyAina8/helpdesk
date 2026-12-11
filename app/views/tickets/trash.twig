@@ -3,6 +3,7 @@
 {% block body %}
     <h1>{{ t('Corbeille des tickets') }}</h1>
     <p>{{ t('Les tickets de cette liste sont masqués dans l’application. Vous pouvez les restaurer avec leur historique, sans limite de durée.') }}</p>
+    <p><a href="{{ base_url }}corbeille/commerce">{{ t('Corbeille commerciale') }}</a></p>
     <div class="panel">
     {% if tickets is empty %}
         <p role="status">{{ t('Aucun ticket dans cette page de la corbeille.') }}</p>

@@ -69,7 +69,7 @@ class JournalActionsSensibles
                            id_auteur, entite, id_entite,
                            CASE WHEN action IN ('role', 'connexion_echouee') THEN detail ELSE '' END
                     FROM journal_commercial
-                    WHERE action IN ('role', 'connexion_echouee', 'archivage', 'restauration')
+                    WHERE action IN ('role', 'connexion_echouee', 'archivage', 'restauration', 'purge')
                        OR (action = 'ligne' AND detail = 'retrait')) AS journal";
         if ($where !== []) {
             $source .= ' WHERE ' . implode(' AND ', $where);

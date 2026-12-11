@@ -175,7 +175,7 @@ if ($db instanceof SimplePdo) {
     $container = $container->addRule(SimplePdo::class, ['shared' => true]);
 }
 
-foreach ([\App\Utils\Commandes::class, \App\Utils\TransactionSqlite::class, \App\Utils\AssociationsCommerciales::class, \App\Utils\DashboardCommercial::class] as $service) {
+foreach ([\App\Utils\CorbeilleCommerciale::class, \App\Utils\Commandes::class, \App\Utils\TransactionSqlite::class, \App\Utils\AssociationsCommerciales::class, \App\Utils\DashboardCommercial::class] as $service) {
     $container = $container->addRule($service, ['shared' => true]);
 }
 
