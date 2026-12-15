@@ -26,6 +26,11 @@ use App\Model\Role;
 
 $app->map('notFound', function () use ($app, $session) {
 
+    if (\App\Utils\Reponse::estApi($app->request()->url)) {
+        (new \App\Utils\Reponse($app))->erreur(404);
+        return;
+    }
+
     $user = $session->get('utilisateur');
 
     $estAdmin = $user

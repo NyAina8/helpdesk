@@ -5,31 +5,30 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Utils\Commandes;
+use App\Utils\Reponse;
 use DomainException;
-use flight\Engine;
 use flight\Session;
 
 final class CommandeControllerV1
 {
-    public function __construct(private Engine $app, private Session $session, private Commandes $commandes) {}
+    public function __construct(private Session $session, private Commandes $commandes, private Reponse $reponse) {}
 
     public function lister(): void
     {
         try {
             $commandes = $this->commandes->listeSansPagination($this->acteur());
         } catch (DomainException $e) {
-            $this->app->halt($e->getCode(), $e->getMessage());
+            $this->reponse->erreur($e->getCode());
             return;
         }
-        $this->app->response()->header('Cache-Control', 'no-store');
-        $this->app->json(array_map(fn (array $commande): array => $this->representation($commande, (int) $commande['montant']), $commandes), 200);
+        $this->reponse->succes(array_map(fn (array $commande): array => $this->representation($commande, (int) $commande['montant']), $commandes));
     }
 
     public function lire(string $id): void
     {
         $identifiant = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         if ($identifiant === false) {
-            $this->app->notFound();
+            $this->reponse->erreur(404, 'Commande introuvable.');
             return;
         }
         try {
@@ -37,11 +36,10 @@ final class CommandeControllerV1
             $commande = $this->commandes->fiche($acteur, $identifiant);
             $montant = Commandes::total($this->commandes->lignes($acteur, $identifiant));
         } catch (DomainException $e) {
-            $this->app->halt($e->getCode(), $e->getMessage());
+            $this->reponse->erreur($e->getCode(), $e->getCode() === 404 ? 'Commande introuvable.' : null);
             return;
         }
-        $this->app->response()->header('Cache-Control', 'no-store');
-        $this->app->json($this->representation($commande, $montant), 200);
+        $this->reponse->succes($this->representation($commande, $montant));
     }
 
     private function acteur(): int

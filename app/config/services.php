@@ -127,12 +127,20 @@ $app->view()->set('base_url', $config->baseUrl());
 $app->view()->set('feedback_script_url', $config->baseUrl() . 'js/feedback.js');
 $app->view()->set('search_script_url', $config->baseUrl() . 'js/search.js');
 $errorPages = new \App\Controller\FeedbackController($app, $twig);
-$app->map('error', function (\Throwable $error) use ($errorPages, $app): void {
-    $errorPages->unexpected($error);
+$reponse = new \App\Utils\Reponse($app);
+$app->map('error', function (\Throwable $error) use ($errorPages, $app, $reponse): void {
+    if (\App\Utils\Reponse::estApi($app->request()->url)) {
+        error_log('HelpDesk API error: ' . get_class($error) . ' at ' . $error->getFile() . ':' . $error->getLine());
+        $reponse->erreur(500);
+    } else {
+        $errorPages->unexpected($error);
+    }
     $app->response()->send();
 });
-$app->map('halt', function (int $code = 200, string $message = '', bool $actuallyExit = true) use ($errorPages, $app): void {
-    if ($code >= 400) {
+$app->map('halt', function (int $code = 200, string $message = '', bool $actuallyExit = true) use ($errorPages, $app, $reponse): void {
+    if ($code >= 400 && \App\Utils\Reponse::estApi($app->request()->url)) {
+        $reponse->erreur($code);
+    } elseif ($code >= 400) {
         $errorPages->show($code, $message);
     } else {
         $app->response()->clearBody();

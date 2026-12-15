@@ -139,7 +139,16 @@ def run(serve=False):
                 for c in (employee, other, manager, admin):
                     check(c.request('/commandes').status == 200, 'Authenticated order list')
                 api = '/api/v1/commandes'
-                check(guest.request(api).status == 303, 'Order API requires a session')
+                check(guest.request(api).status == 401 and json.loads(guest.body) == {'erreur': 'Authentification requise.'}
+                      and guest.headers['Content-Type'].startswith('application/json') and 'Location' not in guest.headers,
+                      'Order API unauthenticated response is JSON 401')
+                check(guest.request('/commandes').status == 303 and guest.headers.get('Location') == '/login',
+                      'Web pages still redirect visitors to login')
+                for unknown_api in ('/api/v1/inconnu', '/api/v99/commandes', '/api?test=1'):
+                    check(guest.request(unknown_api).status == 404 and json.loads(guest.body) == {'erreur': 'Route introuvable.'}
+                          and guest.headers['Content-Type'].startswith('application/json'), 'Unknown API path or version is JSON 404')
+                check(guest.request('/apiculture').status == 404 and guest.headers['Content-Type'].startswith('text/html'),
+                      'Non-API routes retain HTML errors')
                 check(employee.request(api).status == 200 and employee.headers['Content-Type'].startswith('application/json'),
                       'Order API list returns JSON with HTTP 200')
                 api_orders = json.loads(employee.body)
@@ -152,7 +161,13 @@ def run(serve=False):
                 check(employee.request(api_detail).status == 200 and json.loads(employee.body) == api_orders[0],
                       'Order API detail matches the list representation')
                 check(other.request(api).status == 200 and json.loads(other.body) == []
-                      and other.request(api_detail).status == 403, 'Order API enforces employee ownership')
+                      and other.request(api_detail).status == 403 and json.loads(other.body) == {'erreur': 'Accès interdit.'},
+                      'Order API enforces employee ownership with JSON 403')
+                check(employee.request(api + '/99999').status == 404 and json.loads(employee.body) == {'erreur': 'Commande introuvable.'},
+                      'Missing order is JSON 404')
+                check(employee.request(api, method='PATCH').status == 405
+                      and 'GET' in employee.headers['Allow'] and json.loads(employee.body) == {'erreur': 'Méthode non autorisée.'},
+                      'Unsupported API method is JSON 405 and lists allowed methods')
                 check(employee.request('/journal-commercial').status == 403, 'Employee cannot read global audit')
                 check(manager.request('/journal-commercial').status == 200, 'Manager reads global audit')
                 check(manager.request('/corbeille').status == 403 and manager.request('/utilisateurs').status == 403, 'Manager keeps restricted admin permissions')
@@ -321,6 +336,12 @@ def run(serve=False):
                 check(parse_qs(urlsplit(prev_url).query) == {'q': ['PAGINATION'], 'page': ['1']}
                       and admin.request(prev_url).status == 200, 'Follow the rendered previous page')
                 concurrent(path, db, check)
+                db.execute('ALTER TABLE commande RENAME TO commande_indisponible')
+                try:
+                    check(admin.request(api).status == 500 and json.loads(admin.body) == {'erreur': 'Erreur interne.'},
+                          'Unexpected API database error returns generic JSON 500')
+                finally:
+                    db.execute('ALTER TABLE commande_indisponible RENAME TO commande')
                 check(not db.execute('PRAGMA foreign_key_check').fetchall(), 'Final foreign keys')
                 check(db.execute('PRAGMA integrity_check').fetchone() == ('ok',), 'Final SQLite integrity')
                 check('Fatal error' not in (work / 'server.log').read_text(), 'No PHP fatal errors')
