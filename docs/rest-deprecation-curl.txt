@@ -1,0 +1,81 @@
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v1/commandes'
+HTTP/1.1 200 OK
+Deprecation: true
+Sunset: Wed, 30 Jun 2027 23:59:59 GMT
+Link: </api/v2/commandes>; rel="successor-version"
+Content-Type: application/json
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v1/commandes/1'
+HTTP/1.1 200 OK
+Deprecation: true
+Sunset: Wed, 30 Jun 2027 23:59:59 GMT
+Link: </api/v2/commandes>; rel="successor-version"
+Content-Type: application/json
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v1/commandes/999999'
+HTTP/1.1 404 Not Found
+Deprecation: true
+Sunset: Wed, 30 Jun 2027 23:59:59 GMT
+Link: </api/v2/commandes>; rel="successor-version"
+Content-Type: application/json
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X POST --data-raw '{"id_client":1,"lignes":[]}' -H 'Idempotency-Key: test-creation' --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v1/commandes'
+HTTP/1.1 201 Created
+Deprecation: true
+Sunset: Wed, 30 Jun 2027 23:59:59 GMT
+Link: </api/v2/commandes>; rel="successor-version"
+Content-Type: application/json
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X POST --data-raw '{"id_client":999999}' -H 'Idempotency-Key: test-validation' --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v1/commandes'
+HTTP/1.1 400 Bad Request
+Deprecation: true
+Sunset: Wed, 30 Jun 2027 23:59:59 GMT
+Link: </api/v2/commandes>; rel="successor-version"
+Content-Type: application/json
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X DELETE --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v1/commandes/4'
+HTTP/1.1 204 No Content
+Deprecation: true
+Sunset: Wed, 30 Jun 2027 23:59:59 GMT
+Link: </api/v2/commandes>; rel="successor-version"
+Content-type: text/html; charset=UTF-8
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes'
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/commandes'
+HTTP/1.1 200 OK
+Content-type: text/html; charset=UTF-8
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v9/commandes'
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+{"erreur":"Route introuvable."}
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v1/commandes'
+HTTP/1.1 401 Unauthorized
+Deprecation: true
+Sunset: Wed, 30 Jun 2027 23:59:59 GMT
+Link: </api/v2/commandes>; rel="successor-version"
+Content-Type: application/json
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes'
+HTTP/1.1 401 Unauthorized
+Content-Type: application/json
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/login'
+HTTP/1.1 200 OK
+Content-type: text/html; charset=UTF-8

@@ -21,6 +21,13 @@ output.mkdir(exist_ok=True)
 for old in output.iterdir():
     old.unlink()
 transcript = []
+deprecation_transcript = []
+deprecation = '--deprecation' in sys.argv
+expected_deprecation = {
+    'deprecation': 'true',
+    'sunset': 'Wed, 30 Jun 2027 23:59:59 GMT',
+    'link': '</api/v2/commandes>; rel="successor-version"',
+}
 with tempfile.TemporaryDirectory(prefix='helpdesk-rest-') as directory:
     work = Path(directory)
     database = work / 'test.sqlite'
@@ -57,8 +64,14 @@ with tempfile.TemporaryDirectory(prefix='helpdesk-rest-') as directory:
         result = subprocess.check_output(args)
         body, status = result.rsplit(b'\n', 1)
         assert int(status) == expected, (label, status, body)
+        raw_headers = (work / 'headers').read_text()
+        received_headers = dict(line.split(': ', 1) for line in raw_headers.splitlines() if ': ' in line)
+        lower_headers = {key.lower(): value for key, value in received_headers.items()}
+        if path.startswith('/api/v1/commandes'):
+            assert {key: lower_headers.get(key) for key in expected_deprecation} == expected_deprecation
+        else:
+            assert not (expected_deprecation.keys() & lower_headers.keys()), path
         if path.startswith('/api/'):
-            raw_headers = (work / 'headers').read_text()
             if expected != 204:
                 assert re.search(r'Content-Type: application/json', raw_headers, re.I)
             if expected == 201:
@@ -72,10 +85,18 @@ with tempfile.TemporaryDirectory(prefix='helpdesk-rest-') as directory:
             for header in headers:
                 safe += ['-H', header]
             safe += ['--dump-header', '$HEADERS', '--write-out', '\n%{http_code}', '$BASE' + path]
-            transcript.append(shlex.join(safe) + '\n' + body.decode() + '\n' + status.decode() + '\n')
-            (output / (label + '.body')).write_bytes(body)
+            if deprecation:
+                visible_headers = [line for line in raw_headers.splitlines()
+                                   if line.startswith('HTTP/') or line.split(':', 1)[0].lower()
+                                   in ('deprecation', 'sunset', 'link', 'content-type')]
+                deprecation_transcript.append(shlex.join(safe) + '\n' + '\n'.join(visible_headers)
+                                             + ('\n' + body.decode() if path == '/api/v9/commandes' else '') + '\n')
+            public_body = '[Corps privé omis]' if private else body.decode()
+            transcript.append(shlex.join(safe) + '\n' + public_body + '\n' + status.decode() + '\n')
+            if not private:
+                (output / (label + '.body')).write_bytes(body)
             (output / (label + '.status')).write_bytes(status)
-            if version == 'v1':
+            if version == 'v1' and not label.startswith('deprecation-'):
                 for suffix in ('.body', '.status'):
                     target = reference / (label + suffix)
                     actual = output / (label + suffix)
@@ -111,6 +132,15 @@ with tempfile.TemporaryDirectory(prefix='helpdesk-rest-') as directory:
             created = curl('POST', api, payload, '04-creation', 201, headers=['Idempotency-Key: test-creation'])
             curl('POST', api, '{"id_client":999999}', '05-validation', 400, headers=['Idempotency-Key: test-validation'])
             curl('DELETE', api + '/4', label='06-suppression', expected=204)
+            if deprecation:
+                curl('GET', '/api/v2/commandes', label='deprecation-v2')
+                curl('GET', '/commandes', label='deprecation-web', private=True)
+                missing = curl('GET', '/api/v9/commandes', label='deprecation-v9', expected=404)
+                assert missing == {'erreur': 'Route introuvable.'}
+                config.write_text('')
+                curl('GET', '/api/v1/commandes', label='deprecation-v1-401', expected=401)
+                curl('GET', '/api/v2/commandes', label='deprecation-v2-401', expected=401)
+                curl('GET', '/login', label='deprecation-web-login', private=True)
             if version == 'v2':
                 # Check writes, errors and the six required representation changes.
                 assert created['montant'] == {'valeur': 0, 'devise': 'MGA'}
@@ -183,4 +213,6 @@ with tempfile.TemporaryDirectory(prefix='helpdesk-rest-') as directory:
             server.terminate()
             server.wait()
 (output / 'curl.txt').write_text('\n'.join(transcript))
+if deprecation:
+    (output / 'deprecation-curl.txt').write_text('\n'.join(deprecation_transcript))
 print('PASS', version)
