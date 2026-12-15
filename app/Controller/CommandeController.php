@@ -9,7 +9,6 @@ use App\Utils\Commandes;
 use App\Utils\Config;
 use App\Utils\Csrf;
 use App\Utils\Feedback;
-use App\Utils\TicketPeriod;
 use DomainException;
 use flight\Engine;
 use flight\Session;
@@ -156,45 +155,6 @@ final class CommandeController
         return (int) filter_var($v, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     }
 
-    /** @return array<string,int|string|null> */
-    private function filtres(): array
-    {
-        $q = $this->app->request()->query;
-        $f = [];
-        foreach (['q', 'statut', 'client', 'tri', 'ordre', 'page', 'archives', 'debut', 'fin', 'retard'] as $cle) {
-            $v = $q[$cle];
-            if ($v !== null && !is_string($v)) {
-                throw new DomainException('Filtres invalides.', 400);
-            }
-            $f[$cle] = $v ?? '';
-        }
-        if (strlen($f['q']) > 200 || !mb_check_encoding($f['q'], 'UTF-8')
-            || ($f['statut'] !== '' && !in_array($f['statut'], Commandes::STATUTS, true))
-            || ($f['tri'] !== '' && !in_array($f['tri'], Commandes::TRIS, true))
-            || !in_array($f['retard'], ['', '0', '1'], true)
-            || !in_array($f['ordre'], ['', 'asc', 'desc'], true) || !in_array($f['archives'], ['', '0', '1'], true)) {
-            throw new DomainException('Filtres invalides.', 400);
-        }
-        foreach (['client' => null, 'page' => 1] as $cle => $defaut) {
-            if ($f[$cle] === '') {
-                $f[$cle] = $defaut;
-                continue;
-            }
-            $f[$cle] = $this->entier((string) $f[$cle]);
-            if ($f[$cle] === 0) {
-                throw new DomainException('Filtres invalides.', 400);
-            }
-        }
-        if ($f['debut'] !== '' || $f['fin'] !== '') {
-            try {
-                $f = array_replace($f, TicketPeriod::parse($f['debut'], $f['fin']));
-            } catch (\InvalidArgumentException $e) {
-                throw new DomainException($e->getMessage(), 400);
-            }
-        }
-        return $f;
-    }
-
     private function verifierCsrf(): void
     {
         if (!$this->csrf->verifier($this->post('csrf_token'))) {
@@ -244,7 +204,7 @@ final class CommandeController
     private function executer(callable $operation): void
     {
         try {
-            $filtres = $this->filtres();
+            $filtres = $this->commandes->normaliserFiltres($this->app->request()->query->getData());
             if ($this->app->request()->method === 'POST') {
                 $this->commandes->filtres($this->acteur(), $filtres);
             }

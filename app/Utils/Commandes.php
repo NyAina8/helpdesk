@@ -234,6 +234,48 @@ final class Commandes
         });
     }
 
+    /**
+     * @param array<string,mixed> $entree
+     * @return array<string,int|string|null>
+     */
+    public function normaliserFiltres(array $entree): array
+    {
+        $f = [];
+        foreach (['q', 'statut', 'client', 'tri', 'ordre', 'page', 'archives', 'debut', 'fin', 'retard'] as $cle) {
+            $v = $entree[$cle] ?? null;
+            if ($v !== null && !is_string($v)) {
+                throw new DomainException('Filtres invalides.', 400);
+            }
+            $f[$cle] = $v ?? '';
+        }
+        if (strlen($f['q']) > 200 || !mb_check_encoding($f['q'], 'UTF-8')
+            || ($f['statut'] !== '' && !in_array($f['statut'], self::STATUTS, true))
+            || ($f['tri'] !== '' && !in_array($f['tri'], self::TRIS, true))
+            || !in_array($f['retard'], ['', '0', '1'], true)
+            || !in_array($f['ordre'], ['', 'asc', 'desc'], true) || !in_array($f['archives'], ['', '0', '1'], true)) {
+            throw new DomainException('Filtres invalides.', 400);
+        }
+        foreach (['client' => null, 'page' => 1] as $cle => $defaut) {
+            if ($f[$cle] === '') {
+                $f[$cle] = $defaut;
+                continue;
+            }
+            $valeur = filter_var($f[$cle], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if ($valeur === false) {
+                throw new DomainException('Filtres invalides.', 400);
+            }
+            $f[$cle] = $valeur;
+        }
+        if ($f['debut'] !== '' || $f['fin'] !== '') {
+            try {
+                $f = array_replace($f, TicketPeriod::parse($f['debut'], $f['fin']));
+            } catch (\InvalidArgumentException $e) {
+                throw new DomainException($e->getMessage(), 400);
+            }
+        }
+        return $f;
+    }
+
     /** @param array<string,mixed> $f */
     public function filtres(int $acteur, array $f): void
     {

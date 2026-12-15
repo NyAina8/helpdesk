@@ -53,6 +53,23 @@ final class CommandesTest extends TestCase
         $this->refuse(422, fn () => $this->commandes->creer(1, 999, bin2hex(random_bytes(32))));
     }
 
+    public function testListFiltersCanBeValidatedWithoutHttp(): void
+    {
+        $filtres = $this->commandes->normaliserFiltres([
+            'statut' => 'brouillon', 'client' => '1', 'tri' => 'reference',
+            'ordre' => 'asc', 'debut' => '2026-12-01', 'fin' => '2026-12-03',
+        ]);
+        self::assertSame(1, $filtres['client']);
+        self::assertSame(1, $filtres['page']);
+        self::assertSame('2026-12-03', $filtres['fin']);
+        $this->db->exec("INSERT INTO commande(reference,id_client,id_createur,date_creation)
+            VALUES ('FILTRE',1,1,'2026-12-03 23:59:59')");
+        self::assertSame(1, $this->commandes->liste(1, $filtres)['total']);
+        foreach ([['q' => ['texte']], ['page' => '0'], ['tri' => 'inconnu'], ['fin' => '2026-02-30']] as $invalide) {
+            $this->refuse(400, fn () => $this->commandes->normaliserFiltres($invalide));
+        }
+    }
+
     public function testHistoricalPricesDistinctLinesAndVersion(): void
     {
         $id = $this->creer();
