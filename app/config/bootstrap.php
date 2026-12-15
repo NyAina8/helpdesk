@@ -70,6 +70,7 @@ require __DIR__ . $ds . 'services.php';
 
 $router = $app->router();
 require __DIR__ . $ds . 'routes.php';
+require dirname(__DIR__) . $ds . 'api' . $ds . 'routes.php';
 
 try {
     $app->start();

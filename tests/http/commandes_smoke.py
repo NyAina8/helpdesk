@@ -138,6 +138,21 @@ def run(serve=False):
                 admin = Client(base).login('admin@example.com', password)
                 for c in (employee, other, manager, admin):
                     check(c.request('/commandes').status == 200, 'Authenticated order list')
+                api = '/api/v1/commandes'
+                check(guest.request(api).status == 303, 'Order API requires a session')
+                check(employee.request(api).status == 200 and employee.headers['Content-Type'].startswith('application/json'),
+                      'Order API list returns JSON with HTTP 200')
+                api_orders = json.loads(employee.body)
+                check(isinstance(api_orders, list) and len(api_orders) == 4
+                      and all(set(order) == {'id', 'client', 'montant', 'statut', 'date_cmd'}
+                              and type(order['id']) is int and type(order['montant']) is int
+                              and re.fullmatch(r'\d{4}-\d{2}-\d{2}', order['date_cmd']) for order in api_orders),
+                      'Order API returns a bare array with the v1 fields and types')
+                api_detail = f"{api}/{api_orders[0]['id']}"
+                check(employee.request(api_detail).status == 200 and json.loads(employee.body) == api_orders[0],
+                      'Order API detail matches the list representation')
+                check(other.request(api).status == 200 and json.loads(other.body) == []
+                      and other.request(api_detail).status == 403, 'Order API enforces employee ownership')
                 check(employee.request('/journal-commercial').status == 403, 'Employee cannot read global audit')
                 check(manager.request('/journal-commercial').status == 200, 'Manager reads global audit')
                 check(manager.request('/corbeille').status == 403 and manager.request('/utilisateurs').status == 403, 'Manager keeps restricted admin permissions')
@@ -235,6 +250,10 @@ def run(serve=False):
                 check(confirm(manager, route + '/annuler').status == 409, 'Double restitution refused')
                 check(confirm(manager, route + '/archiver').status == 303, 'Completed or cancelled orders archived')
                 check(employee.request(route).status == 403, 'Archive hidden from employee')
+                check(employee.request(f'{api}/{identifier}').status == 403
+                      and manager.request(api).status == 200
+                      and all(order['id'] != identifier for order in json.loads(manager.body)),
+                      'Order API respects archive access and excludes archives from its list')
                 check(manager.request('/commandes?archives=1').status == 200 and manager.request(route).status == 200, 'Manager can inspect archive')
                 check(confirm(manager, route + '/restaurer').status == 303, 'Restore retains order history')
                 check(employee.request(route).status == 200 and re.search(
@@ -291,6 +310,8 @@ def run(serve=False):
                 db.executemany('INSERT INTO commande(reference,id_client,id_createur) VALUES (?,1,1)',
                                [(f'PAGINATION-{i}',) for i in range(11)])
                 db.commit()
+                check(admin.request(api).status == 200 and len(json.loads(admin.body)) > 10,
+                      'Order API lists more than the web page size')
                 catalogue = '/commandes?q=PAGINATION'
                 admin.request(catalogue)
                 next_url = link_to(admin, 'Suivant', catalogue)

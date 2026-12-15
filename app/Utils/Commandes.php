@@ -288,6 +288,28 @@ final class Commandes
      */
     public function liste(int $acteur, array $f, ?\DateTimeImmutable $maintenant = null): array
     {
+        [$source, $params] = $this->sourceListe($acteur, $f, $maintenant);
+        $stmt = $this->db->prepare('SELECT COUNT(*) FROM ' . $source);
+        $stmt->execute($params);
+        $total = (int) $stmt->fetchColumn();
+        $pages = max(1, (int) ceil($total / 10));
+        $page = min($pages, max(1, (int) ($f['page'] ?? 1)));
+        return ['lignes' => $this->selectionListe($source, $params, $f, $page), 'total' => $total, 'page' => $page, 'pages' => $pages];
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function listeSansPagination(int $acteur): array
+    {
+        [$source, $params] = $this->sourceListe($acteur, [], null);
+        return $this->selectionListe($source, $params, []);
+    }
+
+    /**
+     * @param array<string,mixed> $f
+     * @return array{string, list<mixed>}
+     */
+    private function sourceListe(int $acteur, array $f, ?\DateTimeImmutable $maintenant): array
+    {
         $this->filtres($acteur, $f);
         $where = [!empty($f['archives']) ? 'o.date_suppression IS NOT NULL' : 'o.date_suppression IS NULL'];
         $params = [];
@@ -316,23 +338,30 @@ final class Commandes
             $params[] = (new \DateTimeImmutable((string) $f['fin'], new \DateTimeZone('UTC')))
                 ->modify('+1 day')->format('Y-m-d H:i:s');
         }
-        $source = 'commande o JOIN client c USING(id_client) WHERE ' . implode(' AND ', $where);
-        $stmt = $this->db->prepare('SELECT COUNT(*) FROM ' . $source);
-        $stmt->execute($params);
-        $total = (int) $stmt->fetchColumn();
-        $pages = max(1, (int) ceil($total / 10));
-        $page = min($pages, max(1, (int) ($f['page'] ?? 1)));
+        return ['commande o JOIN client c USING(id_client) WHERE ' . implode(' AND ', $where), $params];
+    }
+
+    /**
+     * @param list<mixed> $params
+     * @param array<string,mixed> $f
+     * @return list<array<string,mixed>>
+     */
+    private function selectionListe(string $source, array $params, array $f, ?int $page = null): array
+    {
         $tri = in_array($f['tri'] ?? '', self::TRIS, true) ? (string) $f['tri'] : 'date_creation';
         $tri = match ($tri) { 'client' => 'c.nom', 'montant' => 'montant', default => 'o.' . $tri };
         $ordre = ($f['ordre'] ?? '') === 'asc' ? 'ASC' : 'DESC';
-        $stmt = $this->db->prepare("SELECT o.*, c.nom AS client, (SELECT COALESCE(SUM(l.quantite*l.prix_unitaire_ariary),0) FROM ligne_commande l WHERE l.id_commande=o.id_commande) AS montant FROM $source ORDER BY $tri $ordre, o.id_commande DESC LIMIT ? OFFSET ?");
+        $sql = "SELECT o.*, c.nom AS client, (SELECT COALESCE(SUM(l.quantite*l.prix_unitaire_ariary),0) FROM ligne_commande l WHERE l.id_commande=o.id_commande) AS montant FROM $source ORDER BY $tri $ordre, o.id_commande DESC";
+        $stmt = $this->db->prepare($sql . ($page !== null ? ' LIMIT ? OFFSET ?' : ''));
         foreach ($params as $i => $p) {
             $stmt->bindValue($i + 1, $p, is_int($p) ? PDO::PARAM_INT : PDO::PARAM_STR);
         }
-        $stmt->bindValue(count($params) + 1, 10, PDO::PARAM_INT);
-        $stmt->bindValue(count($params) + 2, ($page - 1) * 10, PDO::PARAM_INT);
+        if ($page !== null) {
+            $stmt->bindValue(count($params) + 1, 10, PDO::PARAM_INT);
+            $stmt->bindValue(count($params) + 2, ($page - 1) * 10, PDO::PARAM_INT);
+        }
         $stmt->execute();
-        return ['lignes' => $stmt->fetchAll(PDO::FETCH_ASSOC), 'total' => $total, 'page' => $page, 'pages' => $pages];
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
     /** @return list<array<string,mixed>> */
