@@ -17,3 +17,11 @@ $router->group('/api/v1', static function (Router $router): void {
     $router->put('/commandes/@id:[0-9]+', [CommandeControllerV1::class, 'modifier']);
     $router->delete('/commandes/@id:[0-9]+', [CommandeControllerV1::class, 'supprimer']);
 }, [SecurityHeadersMiddleware::class, SessionMiddleware::class, AuthMiddleware::class, CsrfMiddleware::class]);
+
+$router->group('/api/v2', static function (Router $router): void {
+    $router->get('/commandes', [\App\Controller\CommandeControllerV2::class, 'lister']);
+    $router->get('/commandes/@id:[0-9]+', [\App\Controller\CommandeControllerV2::class, 'lire']);
+    $router->post('/commandes', [\App\Controller\CommandeControllerV2::class, 'creer']);
+    $router->put('/commandes/@id:[0-9]+', [\App\Controller\CommandeControllerV2::class, 'modifier']);
+    $router->delete('/commandes/@id:[0-9]+', [\App\Controller\CommandeControllerV2::class, 'supprimer']);
+}, [SecurityHeadersMiddleware::class, SessionMiddleware::class, AuthMiddleware::class, CsrfMiddleware::class]);

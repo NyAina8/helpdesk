@@ -1,0 +1,134 @@
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes'
+{"data":[{"id":4,"client":"Client fictif 01","montant":{"valeur":160000,"devise":"MGA"},"statut":"annulee","date_commande":"2026-12-01"},{"id":3,"client":"Client fictif 01","montant":{"valeur":160000,"devise":"MGA"},"statut":"terminee","date_commande":"2026-12-01"},{"id":2,"client":"Client fictif 01","montant":{"valeur":160000,"devise":"MGA"},"statut":"confirmee","date_commande":"2026-12-01"},{"id":1,"client":"Client fictif 01","montant":{"valeur":160000,"devise":"MGA"},"statut":"brouillon","date_commande":"2026-12-01"}],"meta":{"page":1,"limite":10,"total":4}}
+200
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes/1'
+{"id":1,"client":"Client fictif 01","montant":{"valeur":160000,"devise":"MGA"},"statut":"brouillon","date_commande":"2026-12-01"}
+200
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes/999999'
+{"erreur":{"code":"INTROUVABLE","message":"Commande introuvable."}}
+404
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X POST --data-raw '{"id_client":1,"lignes":[]}' -H 'Idempotency-Key: test-creation' --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes'
+{"id":5,"client":"Client fictif 01","montant":{"valeur":0,"devise":"MGA"},"statut":"brouillon","date_commande":"2026-12-01"}
+201
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X POST --data-raw '{"id_client":999999}' -H 'Idempotency-Key: test-validation' --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes'
+{"erreur":{"code":"VALIDATION_ERREUR","message":"Choisissez un client actif.","champs":{"id_client":"Choisissez un client actif."}}}
+400
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X DELETE --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes/4'
+
+204
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes?page=1&limite=2'
+{"data":[{"id":5,"client":"Client fictif 01","montant":{"valeur":0,"devise":"MGA"},"statut":"brouillon","date_commande":"2026-12-01"},{"id":3,"client":"Client fictif 01","montant":{"valeur":160000,"devise":"MGA"},"statut":"terminee","date_commande":"2026-12-01"}],"meta":{"page":1,"limite":2,"total":4}}
+200
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes?page=2&limite=2'
+{"data":[{"id":2,"client":"Client fictif 01","montant":{"valeur":160000,"devise":"MGA"},"statut":"confirmee","date_commande":"2026-12-01"},{"id":1,"client":"Client fictif 01","montant":{"valeur":160000,"devise":"MGA"},"statut":"brouillon","date_commande":"2026-12-01"}],"meta":{"page":2,"limite":2,"total":4}}
+200
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes?statut=confirmee&limite=1'
+{"data":[{"id":2,"client":"Client fictif 01","montant":{"valeur":160000,"devise":"MGA"},"statut":"confirmee","date_commande":"2026-12-01"}],"meta":{"page":1,"limite":1,"total":1}}
+200
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes?page=99&limite=2'
+{"data":[],"meta":{"page":99,"limite":2,"total":4}}
+200
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes?page=0'
+{"erreur":{"code":"VALIDATION_ERREUR","message":"Filtres invalides.","champs":{"page/statut":"Filtres invalides."}}}
+400
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes?limite=0'
+{"erreur":{"code":"VALIDATION_ERREUR","message":"Limite invalide (1 \u00e0 100).","champs":{"limite":"Limite invalide (1 \u00e0 100)."}}}
+400
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes?limite=101'
+{"erreur":{"code":"VALIDATION_ERREUR","message":"Limite invalide (1 \u00e0 100).","champs":{"limite":"Limite invalide (1 \u00e0 100)."}}}
+400
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes?limite[]=2'
+{"erreur":{"code":"VALIDATION_ERREUR","message":"Limite invalide (1 \u00e0 100).","champs":{"limite":"Limite invalide (1 \u00e0 100)."}}}
+400
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes?statut=invalide'
+{"erreur":{"code":"VALIDATION_ERREUR","message":"Filtres invalides.","champs":{"page/statut":"Filtres invalides."}}}
+400
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes?statut[]=brouillon'
+{"erreur":{"code":"VALIDATION_ERREUR","message":"Filtres invalides.","champs":{"page/statut":"Filtres invalides."}}}
+400
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X POST --data-raw '{"id_client":1,"lignes":[]}' -H 'Idempotency-Key: test-creation' --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes'
+{"id":5,"client":"Client fictif 01","montant":{"valeur":0,"devise":"MGA"},"statut":"brouillon","date_commande":"2026-12-01"}
+201
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X PUT --data-raw '{"id_client": 1, "version": 1, "lignes": [{"id_produit": 11, "quantite": 2}]}' --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes/5'
+{"id":5,"client":"Client fictif 01","montant":{"valeur":90000,"devise":"MGA"},"statut":"brouillon","date_commande":"2026-12-01"}
+200
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X PUT --data-raw '{"id_client":1,"version":1}' --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes/5'
+{"erreur":{"code":"CONFLIT","message":"La commande a chang\u00e9. Rechargez la page."}}
+409
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X DELETE --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes/4'
+
+204
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X DELETE --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes/5'
+{"erreur":{"code":"CONFLIT","message":"Transition de commande interdite."}}
+409
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X POST --data-raw '{"id_client": 1, "lignes": [{"id_produit": 11, "quantite": 1}, {"id_produit": 999999, "quantite": 1}]}' -H 'Idempotency-Key: rollback' --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes'
+{"erreur":{"code":"VALIDATION_ERREUR","message":"Choisissez un produit ou service actif dans une cat\u00e9gorie active.","champs":{"lignes.id_produit":"Choisissez un produit ou service actif dans une cat\u00e9gorie active."}}}
+400
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X DELETE --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes/4'
+{"erreur":{"code":"ACCES_INTERDIT","message":"Acc\u00e8s interdit."}}
+403
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes'
+{"erreur":{"code":"AUTHENTIFICATION_REQUISE","message":"Authentification requise."}}
+401
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes'
+{"data":[{"id":3,"client":"Client fictif 01","montant":{"valeur":160000,"devise":"MGA"},"statut":"terminee","date_commande":"2026-12-01"},{"id":2,"client":"Client fictif 01","montant":{"valeur":160000,"devise":"MGA"},"statut":"confirmee","date_commande":"2026-12-01"},{"id":1,"client":"Client fictif 01","montant":{"valeur":160000,"devise":"MGA"},"statut":"brouillon","date_commande":"2026-12-01"}],"meta":{"page":1,"limite":10,"total":3}}
+200
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes/5'
+{"erreur":{"code":"ACCES_INTERDIT","message":"Acc\u00e8s interdit."}}
+403
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X DELETE --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v2/commandes/3'
+{"erreur":{"code":"ACCES_INTERDIT","message":"Acc\u00e8s interdit."}}
+403

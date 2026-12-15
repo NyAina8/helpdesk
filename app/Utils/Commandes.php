@@ -376,15 +376,19 @@ final class Commandes
      * @param array<string,mixed> $f
      * @return array{lignes:list<array<string,mixed>>,total:int,page:int,pages:int}
      */
-    public function liste(int $acteur, array $f, ?\DateTimeImmutable $maintenant = null): array
+    public function liste(int $acteur, array $f, ?\DateTimeImmutable $maintenant = null, int $limite = 10, bool $bornerPage = true): array
     {
+        if ($limite < 1 || $limite > 100 || (int) ($f['page'] ?? 1) > intdiv(PHP_INT_MAX, $limite)) {
+            throw new DomainException('Filtres invalides.', 400);
+        }
         [$source, $params] = $this->sourceListe($acteur, $f, $maintenant);
         $stmt = $this->db->prepare('SELECT COUNT(*) FROM ' . $source);
         $stmt->execute($params);
         $total = (int) $stmt->fetchColumn();
-        $pages = max(1, (int) ceil($total / 10));
-        $page = min($pages, max(1, (int) ($f['page'] ?? 1)));
-        return ['lignes' => $this->selectionListe($source, $params, $f, $page), 'total' => $total, 'page' => $page, 'pages' => $pages];
+        $pages = max(1, (int) ceil($total / $limite));
+        $page = max(1, (int) ($f['page'] ?? 1));
+        $page = $bornerPage ? min($pages, $page) : $page;
+        return ['lignes' => $this->selectionListe($source, $params, $f, $page, $limite), 'total' => $total, 'page' => $page, 'pages' => $pages];
     }
 
     /** @return list<array<string,mixed>> */
@@ -436,7 +440,7 @@ final class Commandes
      * @param array<string,mixed> $f
      * @return list<array<string,mixed>>
      */
-    private function selectionListe(string $source, array $params, array $f, ?int $page = null): array
+    private function selectionListe(string $source, array $params, array $f, ?int $page = null, int $limite = 10): array
     {
         $tri = in_array($f['tri'] ?? '', self::TRIS, true) ? (string) $f['tri'] : 'date_creation';
         $tri = match ($tri) { 'client' => 'c.nom', 'montant' => 'montant', default => 'o.' . $tri };
@@ -447,8 +451,8 @@ final class Commandes
             $stmt->bindValue($i + 1, $p, is_int($p) ? PDO::PARAM_INT : PDO::PARAM_STR);
         }
         if ($page !== null) {
-            $stmt->bindValue(count($params) + 1, 10, PDO::PARAM_INT);
-            $stmt->bindValue(count($params) + 2, ($page - 1) * 10, PDO::PARAM_INT);
+            $stmt->bindValue(count($params) + 1, $limite, PDO::PARAM_INT);
+            $stmt->bindValue(count($params) + 2, ($page - 1) * $limite, PDO::PARAM_INT);
         }
         $stmt->execute();
         return $stmt->fetchAll(PDO::FETCH_ASSOC);

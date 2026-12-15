@@ -34,7 +34,9 @@ final class Reponse
             default => $statut >= 500 ? 'Erreur interne.' : 'Requête refusée.',
         };
         $this->app->response()->clearBody();
-        $this->succes(['erreur' => $message], $statut);
+        $chemin = explode('?', $this->app->request()->url, 2)[0];
+        $v2 = $chemin === '/api/v2' || str_starts_with($chemin, '/api/v2/');
+        $this->succes($v2 ? (new CommandePresenterV2())->erreur($statut, $message) : ['erreur' => $message], $statut);
     }
 
     public function sansContenu(): void

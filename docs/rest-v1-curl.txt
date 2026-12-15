@@ -1,0 +1,29 @@
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v1/commandes'
+[{"id":4,"client":"Client fictif 01","montant":160000,"statut":"annulee","date_cmd":"2026-12-01"},{"id":3,"client":"Client fictif 01","montant":160000,"statut":"terminee","date_cmd":"2026-12-01"},{"id":2,"client":"Client fictif 01","montant":160000,"statut":"confirmee","date_cmd":"2026-12-01"},{"id":1,"client":"Client fictif 01","montant":160000,"statut":"brouillon","date_cmd":"2026-12-01"}]
+200
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v1/commandes/1'
+{"id":1,"client":"Client fictif 01","montant":160000,"statut":"brouillon","date_cmd":"2026-12-01"}
+200
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X GET --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v1/commandes/999999'
+{"erreur":"Commande introuvable."}
+404
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X POST --data-raw '{"id_client":1,"lignes":[]}' -H 'Idempotency-Key: test-creation' --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v1/commandes'
+{"id":5,"client":"Client fictif 01","montant":0,"statut":"brouillon","date_cmd":"2026-12-01"}
+201
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X POST --data-raw '{"id_client":999999}' -H 'Idempotency-Key: test-validation' --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v1/commandes'
+{"erreur":"Choisissez un client actif."}
+400
+
+curl --globoff --silent --show-error --config '$CURL_CONFIG' -X DELETE --dump-header '$HEADERS' --write-out '
+%{http_code}' '$BASE/api/v1/commandes/4'
+
+204

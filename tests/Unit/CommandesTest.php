@@ -53,6 +53,26 @@ final class CommandesTest extends TestCase
         $this->refuse(422, fn () => $this->commandes->creer(1, 999, bin2hex(random_bytes(32))));
     }
 
+    public function testApiPaginationReusesFiltersAndOwnership(): void
+    {
+        $this->creer(1);
+        $this->creer(1);
+        $other = $this->creer(3);
+        $first = $this->commandes->liste(1, ['page' => 1, 'statut' => 'brouillon'], null, 1, false);
+        $second = $this->commandes->liste(1, ['page' => 2, 'statut' => 'brouillon'], null, 1, false);
+        self::assertSame(2, $first['total']);
+        self::assertCount(1, $first['lignes']);
+        self::assertNotSame($first['lignes'][0]['id_commande'], $second['lignes'][0]['id_commande']);
+        self::assertNotEquals($other, $first['lignes'][0]['id_commande']);
+        $empty = $this->commandes->liste(1, ['page' => 99], null, 1, false);
+        self::assertSame(99, $empty['page']);
+        self::assertSame([], $empty['lignes']);
+        self::assertSame(0, $this->commandes->liste(1, ['statut' => 'confirmee'], null, 1, false)['total']);
+        self::assertSame(1, $this->commandes->liste(1, ['page' => 99])['page']);
+        $this->refuse(400, fn () => $this->commandes->liste(1, [], null, 0, false));
+        $this->refuse(400, fn () => $this->commandes->liste(1, ['page' => PHP_INT_MAX], null, 100, false));
+    }
+
     public function testListFiltersCanBeValidatedWithoutHttp(): void
     {
         $filtres = $this->commandes->normaliserFiltres([
