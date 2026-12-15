@@ -36,4 +36,12 @@ final class Reponse
         $this->app->response()->clearBody();
         $this->succes(['erreur' => $message], $statut);
     }
+
+    public function sansContenu(): void
+    {
+        $response = $this->app->response();
+        $response->clearBody();
+        $response->status(204);
+        $response->header('Cache-Control', 'no-store');
+    }
 }

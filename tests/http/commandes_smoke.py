@@ -35,6 +35,75 @@ def order_state(db):
     )]
 
 
+def check_api_writes(db, admin, employee, check):
+    api = '/api/v1/commandes'
+    admin.request('/profil')
+    headers = {'Content-Type': 'application/json', 'X-CSRF-Token': field(admin, 'csrf_token'),
+               'Idempotency-Key': secrets.token_hex(16)}
+    product, price, stock = db.execute("SELECT id_produit,prix_ariary,stock FROM produit WHERE reference='P-RAM-8'").fetchone()
+    payload = {'id_client': 1, 'lignes': [{'id_produit': product, 'quantite': 1}]}
+
+    def send(client, method, path, data=None, request_headers=headers):
+        return client.request(path, None if data is None else json.dumps(data).encode(), method, request_headers)
+
+    before = order_state(db)
+    check(send(admin, 'POST', api, payload, {'Content-Type': 'application/json'}).status == 403
+          and order_state(db) == before, 'Order API create requires CSRF')
+    check(admin.request(api, b'{', 'POST', headers).status == 400
+          and send(admin, 'POST', api, {**payload, 'montant': 0}).status == 400
+          and order_state(db) == before, 'Malformed or client-calculated order data is rejected without writes')
+    invalid = {**payload, 'lignes': [*payload['lignes'], {'id_produit': 999999, 'quantite': 1}]}
+    check(send(admin, 'POST', api, invalid).status == 400 and order_state(db) == before,
+          'Invalid second line rolls back creation, lines, receipt and journal')
+    check(send(admin, 'POST', api, payload).status == 201, 'Order API creates a draft with HTTP 201')
+    location = admin.headers['Location']
+    created = json.loads(admin.body)
+    assert location == f"{api}/{created['id']}"
+    version = int(admin.headers['X-Commande-Version'])
+    check(created['montant'] == price and created['statut'] == 'brouillon',
+          'Order API calculates the amount from the catalog price')
+    before = order_state(db)
+    check(send(admin, 'POST', api, payload).status == 201 and admin.headers['Location'] == location
+          and order_state(db) == before, 'Order API replays the creation receipt without duplicating lines')
+    path = f"/commandes/{created['id']}"
+    check(admin.request(path).status == 200 and 'P-RAM-8' in admin.body and f'<dd>{price}</dd>' in admin.body,
+          'Web order detail shows the API creation and amount')
+
+    db.execute('UPDATE produit SET prix_ariary=prix_ariary+9 WHERE id_produit=?', (product,))
+    db.commit()
+    update = {'id_client': 2, 'version': version, 'lignes': [{'id_produit': product, 'quantite': 2}]}
+    before = order_state(db)
+    invalid = {**update, 'lignes': [*update['lignes'], {'id_produit': 999999, 'quantite': 1}]}
+    check(send(admin, 'PUT', location, invalid).status == 400 and order_state(db) == before,
+          'Invalid second line rolls back order update and journal')
+    check(send(admin, 'PUT', location, update, {'Content-Type': 'application/json'}).status == 403
+          and send(admin, 'PUT', api + '/999999', update).status == 404, 'Order API update preserves CSRF and missing resource status')
+    check(send(admin, 'PUT', location, update).status == 200 and json.loads(admin.body)['montant'] == 2 * price,
+          'Order API updates draft and retains the historical line price')
+    before = order_state(db)
+    check(send(admin, 'PUT', location, update).status == 409 and order_state(db) == before,
+          'Stale update cannot repeat writes')
+    check(admin.request(path).status == 200 and 'Client fictif 02' in admin.body and f'<dd>{2 * price}</dd>' in admin.body
+          and db.execute('SELECT stock FROM produit WHERE id_produit=?', (product,)).fetchone() == (stock,),
+          'Web order shows API update and draft leaves stock unchanged')
+    employee.request('/profil')
+    check(send(employee, 'DELETE', location, request_headers={'X-CSRF-Token': field(employee, 'csrf_token')}).status == 403
+          and send(admin, 'DELETE', location, request_headers={}).status == 403, 'Order API deletion requires permissions and CSRF')
+    check(send(admin, 'DELETE', api + '/999999').status == 404
+          and send(admin, 'DELETE', location).status == 409, 'Order API deletion rejects unknown orders and drafts')
+    check(confirm(admin, path + '/annuler').status == 303, 'Web cancellation makes the order eligible for archival')
+    check(send(admin, 'DELETE', location).status == 204 and admin.body == '',
+          'Order API archives with HTTP 204 and an empty body')
+    before = order_state(db)
+    check(send(admin, 'DELETE', location).status == 204 and order_state(db) == before,
+          'Repeating API deletion leaves the archive and journal intact')
+    order_id = created['id']
+    check(admin.request('/commandes').status == 200 and f'href="/commandes/{order_id}?' not in admin.body
+          and admin.request('/commandes?archives=1').status == 200 and f'href="/commandes/{order_id}?' in admin.body
+          and db.execute('SELECT count(*) FROM ligne_commande WHERE id_commande=?', (order_id,)).fetchone() == (1,),
+          'Web archives show the API deletion with the original line retained')
+
+
 def check_dashboard_totals(db, employee, manager, admin, check):
     # Dates fixes pour distinguer les commandes créées de celles terminées sur la période.
     fixtures = [
@@ -336,6 +405,7 @@ def run(serve=False):
                 check(parse_qs(urlsplit(prev_url).query) == {'q': ['PAGINATION'], 'page': ['1']}
                       and admin.request(prev_url).status == 200, 'Follow the rendered previous page')
                 concurrent(path, db, check)
+                check_api_writes(db, admin, employee, check)
                 db.execute('ALTER TABLE commande RENAME TO commande_indisponible')
                 try:
                     check(admin.request(api).status == 500 and json.loads(admin.body) == {'erreur': 'Erreur interne.'},

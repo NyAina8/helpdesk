@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Middleware;
 
 use App\Utils\Csrf;
+use App\Utils\Reponse;
 use flight\Engine;
+use flight\net\Request;
 
 class CsrfMiddleware
 {
@@ -17,8 +19,17 @@ class CsrfMiddleware
     /** @param array<string,mixed> $params */
     public function before(array $params): void
     {
-        if ($this->app->request()->method === 'POST') {
-            $token = $this->app->request()->data['csrf_token'] ?? '';
+        $requete = $this->app->request();
+        if (Reponse::estApi($requete->url)) {
+            if (in_array($requete->method, ['POST', 'PUT', 'DELETE'], true)
+                && !$this->csrf->verifier(Request::getHeader('X-CSRF-Token'))) {
+                $this->app->halt(403, 'Requête non autorisée.');
+            }
+            return;
+        }
+
+        if ($requete->method === 'POST') {
+            $token = $requete->data['csrf_token'] ?? '';
 
             if (!is_string($token) ||
                 !$this->csrf->verifier($token)) {

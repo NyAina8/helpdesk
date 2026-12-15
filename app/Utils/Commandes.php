@@ -60,12 +60,13 @@ final class Commandes
         return $total;
     }
 
-    public function creer(int $acteur, int $client, string $jeton): int
+    /** @param list<array{id_produit:int,quantite:int}> $lignes */
+    public function creer(int $acteur, int $client, string $jeton, array $lignes = []): int
     {
         if (!preg_match('/^[a-f0-9]{64}$/D', $jeton)) {
             throw new DomainException('Formulaire expiré. Rechargez la page.', 409);
         }
-        return $this->transaction->executer(function () use ($acteur, $client, $jeton): int {
+        return $this->transaction->executer(function () use ($acteur, $client, $jeton, $lignes): int {
             $this->autoriser($acteur, 'creer');
             $stmt = $this->db->prepare('SELECT id_commande FROM commande_soumission WHERE jeton=? AND id_utilisateur=?');
             $stmt->execute([$jeton, $acteur]);
@@ -88,77 +89,126 @@ final class Commandes
             $stmt = $this->db->prepare('INSERT INTO commande_soumission VALUES (?,?,?)');
             $stmt->execute([$jeton, $acteur, $id]);
             $this->journaliser($acteur, $id, 'creation');
+            foreach ($lignes as $ligne) {
+                $this->validerQuantite(null, $ligne['quantite']);
+                $this->enregistrerLigne($acteur, $id, null, $ligne['id_produit'], $ligne['quantite']);
+            }
             return $id;
         });
     }
 
-    public function modifier(int $acteur, int $id, int $version, int $client): void
+    /** @param list<array{id_produit:int,quantite:int}>|null $lignes */
+    public function modifier(int $acteur, int $id, int $version, int $client, ?array $lignes = null): void
     {
-        $this->transaction->executer(function () use ($acteur, $id, $version, $client): void {
+        $this->transaction->executer(function () use ($acteur, $id, $version, $client, $lignes): void {
             $fiche = $this->modifiable($acteur, $id, $version);
-            if ((int) $fiche['id_client'] === $client) {
-                return;
+            if ((int) $fiche['id_client'] !== $client) {
+                $this->clientActif($client);
+                $stmt = $this->db->prepare('SELECT 1 FROM ticket WHERE id_commande=? LIMIT 1');
+                $stmt->execute([$id]);
+                if ($stmt->fetchColumn() !== false) {
+                    throw new DomainException('Retirez les associations des tickets avant de changer de client.', 409);
+                }
+                $stmt = $this->db->prepare('UPDATE commande SET id_client=? WHERE id_commande=?');
+                $stmt->execute([$client, $id]);
+                $this->avancer($acteur, $id, 'modification', 'id_client');
             }
-            $this->clientActif($client);
-            $stmt = $this->db->prepare('SELECT 1 FROM ticket WHERE id_commande=? LIMIT 1');
-            $stmt->execute([$id]);
-            if ($stmt->fetchColumn() !== false) {
-                throw new DomainException('Retirez les associations des tickets avant de changer de client.', 409);
+            if ($lignes !== null) {
+                $this->synchroniserLignes($acteur, $id, $lignes);
             }
-            $stmt = $this->db->prepare('UPDATE commande SET id_client=? WHERE id_commande=?');
-            $stmt->execute([$client, $id]);
-            $this->avancer($acteur, $id, 'modification', 'id_client');
         });
+    }
+
+    /** @param list<array{id_produit:int,quantite:int}> $lignes */
+    private function synchroniserLignes(int $acteur, int $id, array $lignes): void
+    {
+        $parProduit = [];
+        foreach ($this->lignes($acteur, $id) as $courante) {
+            $parProduit[(int) $courante['id_produit']][] = $courante;
+        }
+        $reductions = [];
+        $augmentations = [];
+        foreach ($lignes as $ligne) {
+            $produit = $ligne['id_produit'];
+            $courante = empty($parProduit[$produit]) ? null : array_shift($parProduit[$produit]);
+            $quantite = $ligne['quantite'];
+            $this->validerQuantite(null, $quantite);
+            $idLigne = $courante === null ? null : (int) $courante['id_ligne_commande'];
+            if ($courante !== null && $quantite < (int) $courante['quantite']) {
+                $reductions[] = [$idLigne, $produit, $quantite];
+            } elseif ($courante === null || $quantite > (int) $courante['quantite']) {
+                $augmentations[] = [$idLigne, $produit, $quantite];
+            }
+        }
+        foreach ($parProduit as $produit => $restantes) {
+            foreach ($restantes as $courante) {
+                $this->enregistrerLigne($acteur, $id, (int) $courante['id_ligne_commande'], $produit, 0);
+            }
+        }
+        // Libérer les montants retirés avant d'appliquer les augmentations.
+        foreach ([...$reductions, ...$augmentations] as [$idLigne, $produit, $quantite]) {
+            $this->enregistrerLigne($acteur, $id, $idLigne, $produit, $quantite);
+        }
     }
 
     public function ligne(int $acteur, int $id, int $version, ?int $ligne, int $produit, int $quantite): void
     {
+        $this->validerQuantite($ligne, $quantite);
+        $this->transaction->executer(function () use ($acteur, $id, $version, $ligne, $produit, $quantite): void {
+            $this->modifiable($acteur, $id, $version);
+            $this->enregistrerLigne($acteur, $id, $ligne, $produit, $quantite);
+        });
+    }
+
+    private function validerQuantite(?int $ligne, int $quantite): void
+    {
         if ($quantite < 0 || $quantite > 1000000 || ($ligne === null && $quantite === 0)) {
             throw new DomainException('La quantité doit être un entier entre 1 et 1 000 000.', 422);
         }
-        $this->transaction->executer(function () use ($acteur, $id, $version, $ligne, $produit, $quantite): void {
-            $this->modifiable($acteur, $id, $version);
-            $lignes = $this->lignes($acteur, $id);
-            if ($ligne === null) {
-                $article = $this->articleActif($produit);
-                if ($article['type'] === 'produit' && (int) $article['stock'] < $quantite) {
-                    throw new DomainException('Stock insuffisant.', 409);
-                }
-                $nouvelle = ['quantite' => $quantite, 'prix_unitaire_ariary' => (int) $article['prix_ariary']];
-                self::total([...$lignes, $nouvelle]);
-                // Les ajouts restent distincts : chaque ligne conserve son prix historique.
-                $modele = new LigneCommande($this->db);
-                $modele->id_commande = $id;
-                $modele->id_produit = $produit;
-                $modele->quantite = $quantite;
-                $modele->prix_unitaire_ariary = (int) $article['prix_ariary'];
-                $modele->insert();
-            } else {
-                $trouve = false;
-                foreach ($lignes as &$courante) {
-                    if ((int) $courante['id_ligne_commande'] === $ligne) {
-                        $trouve = true;
-                        if ((int) $courante['quantite'] === $quantite) {
-                            return;
-                        }
-                        $courante['quantite'] = $quantite;
+    }
+
+    private function enregistrerLigne(int $acteur, int $id, ?int $ligne, int $produit, int $quantite): void
+    {
+        $lignes = $this->lignes($acteur, $id);
+        if ($ligne === null) {
+            $article = $this->articleActif($produit);
+            if ($article['type'] === 'produit' && (int) $article['stock'] < $quantite) {
+                throw new DomainException('Stock insuffisant.', 409);
+            }
+            $nouvelle = ['quantite' => $quantite, 'prix_unitaire_ariary' => (int) $article['prix_ariary']];
+            self::total([...$lignes, $nouvelle]);
+            // Les ajouts restent distincts : chaque ligne conserve son prix historique.
+            $modele = new LigneCommande($this->db);
+            $modele->id_commande = $id;
+            $modele->id_produit = $produit;
+            $modele->quantite = $quantite;
+            $modele->prix_unitaire_ariary = (int) $article['prix_ariary'];
+            $modele->insert();
+        } else {
+            $trouve = false;
+            foreach ($lignes as &$courante) {
+                if ((int) $courante['id_ligne_commande'] === $ligne) {
+                    $trouve = true;
+                    if ((int) $courante['quantite'] === $quantite) {
+                        return;
                     }
-                }
-                unset($courante);
-                if (!$trouve) {
-                    throw new DomainException('Ligne introuvable.', 404);
-                }
-                self::total(array_values(array_filter($lignes, static fn (array $l): bool => (int) $l['quantite'] > 0)));
-                if ($quantite === 0) {
-                    $stmt = $this->db->prepare('DELETE FROM ligne_commande WHERE id_commande=? AND id_ligne_commande=?');
-                    $stmt->execute([$id, $ligne]);
-                } else {
-                    $stmt = $this->db->prepare('UPDATE ligne_commande SET quantite=? WHERE id_commande=? AND id_ligne_commande=?');
-                    $stmt->execute([$quantite, $id, $ligne]);
+                    $courante['quantite'] = $quantite;
                 }
             }
-            $this->avancer($acteur, $id, 'ligne', $ligne === null ? 'ajout' : ($quantite === 0 ? 'retrait' : 'quantite'));
-        });
+            unset($courante);
+            if (!$trouve) {
+                throw new DomainException('Ligne introuvable.', 404);
+            }
+            self::total(array_values(array_filter($lignes, static fn (array $l): bool => (int) $l['quantite'] > 0)));
+            if ($quantite === 0) {
+                $stmt = $this->db->prepare('DELETE FROM ligne_commande WHERE id_commande=? AND id_ligne_commande=?');
+                $stmt->execute([$id, $ligne]);
+            } else {
+                $stmt = $this->db->prepare('UPDATE ligne_commande SET quantite=? WHERE id_commande=? AND id_ligne_commande=?');
+                $stmt->execute([$quantite, $id, $ligne]);
+            }
+        }
+        $this->avancer($acteur, $id, 'ligne', $ligne === null ? 'ajout' : ($quantite === 0 ? 'retrait' : 'quantite'));
     }
 
     public function transition(int $acteur, int $id, int $version, string $action): void
@@ -168,12 +218,7 @@ final class Commandes
             $this->autoriser($acteur, $action, $fiche);
             $this->version($fiche, $version);
             if (in_array($action, ['archiver', 'restaurer'], true)) {
-                if (($action === 'archiver') === ($fiche['date_suppression'] !== null) || !in_array($fiche['statut'], ['terminee', 'annulee'], true)) {
-                    throw new DomainException('Transition de commande interdite.', 409);
-                }
-                $date = $action === 'archiver' ? 'CURRENT_TIMESTAMP' : 'NULL';
-                $this->db->prepare("UPDATE commande SET date_suppression=$date WHERE id_commande=?")->execute([$id]);
-                $this->avancer($acteur, $id, $action === 'archiver' ? 'archivage' : 'restauration');
+                $this->modifierArchive($acteur, $id, $fiche, $action === 'archiver');
                 return;
             }
             if ($fiche['date_suppression'] !== null) {
@@ -232,6 +277,28 @@ final class Commandes
             $this->avancer($acteur, $id, ['confirmer' => 'confirmation', 'annuler' => 'annulation', 'terminer' => 'terminaison'][$action],
                 $fiche['statut'] . ' → ' . $statut);
         });
+    }
+
+    public function archiver(int $acteur, int $id): void
+    {
+        $this->transaction->executer(function () use ($acteur, $id): void {
+            $fiche = $this->fiche($acteur, $id);
+            $this->autoriser($acteur, 'archiver', $fiche);
+            if ($fiche['date_suppression'] === null) {
+                $this->modifierArchive($acteur, $id, $fiche, true);
+            }
+        });
+    }
+
+    /** @param array<string,mixed> $fiche */
+    private function modifierArchive(int $acteur, int $id, array $fiche, bool $archiver): void
+    {
+        if ($archiver === ($fiche['date_suppression'] !== null) || !in_array($fiche['statut'], ['terminee', 'annulee'], true)) {
+            throw new DomainException('Transition de commande interdite.', 409);
+        }
+        $date = $archiver ? 'CURRENT_TIMESTAMP' : 'NULL';
+        $this->db->prepare("UPDATE commande SET date_suppression=$date WHERE id_commande=?")->execute([$id]);
+        $this->avancer($acteur, $id, $archiver ? 'archivage' : 'restauration');
     }
 
     /**

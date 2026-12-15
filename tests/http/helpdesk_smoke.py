@@ -53,8 +53,9 @@ class Client:
         self.headers = {}
         self.body = ''
 
-    def request(self, path, data=None, method=None):
-        request = urllib.request.Request(self.base + path, data=None if data is None else urllib.parse.urlencode(data).encode(), method=method)
+    def request(self, path, data=None, method=None, headers=None):
+        payload = data if data is None or isinstance(data, bytes) else urllib.parse.urlencode(data).encode()
+        request = urllib.request.Request(self.base + path, data=payload, method=method, headers=headers or {})
         try:
             response = self.opener.open(request, timeout=10)
         except urllib.error.HTTPError as error:
