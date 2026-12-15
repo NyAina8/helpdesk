@@ -46,7 +46,19 @@ def check_api_writes(db, admin, employee, check):
     def send(client, method, path, data=None, request_headers=headers):
         return client.request(path, None if data is None else json.dumps(data).encode(), method, request_headers)
 
+    def validation_api(method, url, data, message):
+        return send(admin, method, url, data).status == 400 and json.loads(admin.body) == {'erreur': message}
+
+    client_message = 'Choisissez un client actif.'
+    quantity_message = 'La quantité doit être un entier entre 1 et 1 000 000.'
+    negative_lines = [{'id_produit': product, 'quantite': -1}]
     before = order_state(db)
+    web_create = '/commandes/nouveau'
+    web_fields = form(admin, web_create)
+    check(admin.request(web_create, web_fields).status == 422 and client_message in admin.body
+          and validation_api('POST', api, {'lignes': []}, client_message)
+          and validation_api('POST', api, {**payload, 'lignes': negative_lines}, quantity_message)
+          and order_state(db) == before, 'Web create and API share validation for missing client and invalid order quantities')
     check(send(admin, 'POST', api, payload, {'Content-Type': 'application/json'}).status == 403
           and order_state(db) == before, 'Order API create requires CSRF')
     check(admin.request(api, b'{', 'POST', headers).status == 400
@@ -73,6 +85,16 @@ def check_api_writes(db, admin, employee, check):
     db.commit()
     update = {'id_client': 2, 'version': version, 'lignes': [{'id_produit': product, 'quantite': 2}]}
     before = order_state(db)
+    web_edit = path + '/modifier'
+    web_fields = form(admin, web_edit)
+    check(admin.request(web_edit, web_fields).status == 422 and client_message in admin.body
+          and validation_api('PUT', location, {'version': version}, client_message),
+          'Web edit and API PUT reject a missing client with the same business message')
+    check(admin.request(path + '/lignes', {'csrf_token': headers['X-CSRF-Token'], 'version': str(version),
+                                          'id_produit': str(product), 'quantite': '-1'}).status == 422
+          and quantity_message in admin.body
+          and validation_api('PUT', location, {**update, 'lignes': negative_lines}, quantity_message)
+          and order_state(db) == before, 'Web lines and API PUT reject a negative quantity with the same business message')
     invalid = {**update, 'lignes': [*update['lignes'], {'id_produit': 999999, 'quantite': 1}]}
     check(send(admin, 'PUT', location, invalid).status == 400 and order_state(db) == before,
           'Invalid second line rolls back order update and journal')

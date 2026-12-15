@@ -60,13 +60,15 @@ final class Commandes
         return $total;
     }
 
-    /** @param list<array{id_produit:int,quantite:int}> $lignes */
-    public function creer(int $acteur, int $client, string $jeton, array $lignes = []): int
+    /** @param list<array{id_produit:int,quantite:?int}> $lignes */
+    public function creer(int $acteur, ?int $client, string $jeton, array $lignes = []): int
     {
         if (!preg_match('/^[a-f0-9]{64}$/D', $jeton)) {
             throw new DomainException('Formulaire expiré. Rechargez la page.', 409);
         }
-        return $this->transaction->executer(function () use ($acteur, $client, $jeton, $lignes): int {
+        $client = $this->validerIdentifiantClient($client);
+        $lignesValides = $this->validerLignes($lignes);
+        return $this->transaction->executer(function () use ($acteur, $client, $jeton, $lignesValides): int {
             $this->autoriser($acteur, 'creer');
             $stmt = $this->db->prepare('SELECT id_commande FROM commande_soumission WHERE jeton=? AND id_utilisateur=?');
             $stmt->execute([$jeton, $acteur]);
@@ -89,19 +91,20 @@ final class Commandes
             $stmt = $this->db->prepare('INSERT INTO commande_soumission VALUES (?,?,?)');
             $stmt->execute([$jeton, $acteur, $id]);
             $this->journaliser($acteur, $id, 'creation');
-            foreach ($lignes as $ligne) {
-                $this->validerQuantite(null, $ligne['quantite']);
+            foreach ($lignesValides as $ligne) {
                 $this->enregistrerLigne($acteur, $id, null, $ligne['id_produit'], $ligne['quantite']);
             }
             return $id;
         });
     }
 
-    /** @param list<array{id_produit:int,quantite:int}>|null $lignes */
-    public function modifier(int $acteur, int $id, int $version, int $client, ?array $lignes = null): void
+    /** @param list<array{id_produit:int,quantite:?int}>|null $lignes */
+    public function modifier(int $acteur, int $id, int $version, ?int $client, ?array $lignes = null): void
     {
         $this->transaction->executer(function () use ($acteur, $id, $version, $client, $lignes): void {
             $fiche = $this->modifiable($acteur, $id, $version);
+            $client = $this->validerIdentifiantClient($client);
+            $lignesValides = $lignes === null ? null : $this->validerLignes($lignes);
             if ((int) $fiche['id_client'] !== $client) {
                 $this->clientActif($client);
                 $stmt = $this->db->prepare('SELECT 1 FROM ticket WHERE id_commande=? LIMIT 1');
@@ -113,8 +116,8 @@ final class Commandes
                 $stmt->execute([$client, $id]);
                 $this->avancer($acteur, $id, 'modification', 'id_client');
             }
-            if ($lignes !== null) {
-                $this->synchroniserLignes($acteur, $id, $lignes);
+            if ($lignesValides !== null) {
+                $this->synchroniserLignes($acteur, $id, $lignesValides);
             }
         });
     }
@@ -132,7 +135,6 @@ final class Commandes
             $produit = $ligne['id_produit'];
             $courante = empty($parProduit[$produit]) ? null : array_shift($parProduit[$produit]);
             $quantite = $ligne['quantite'];
-            $this->validerQuantite(null, $quantite);
             $idLigne = $courante === null ? null : (int) $courante['id_ligne_commande'];
             if ($courante !== null && $quantite < (int) $courante['quantite']) {
                 $reductions[] = [$idLigne, $produit, $quantite];
@@ -151,20 +153,41 @@ final class Commandes
         }
     }
 
-    public function ligne(int $acteur, int $id, int $version, ?int $ligne, int $produit, int $quantite): void
+    public function ligne(int $acteur, int $id, int $version, ?int $ligne, int $produit, ?int $quantite): void
     {
-        $this->validerQuantite($ligne, $quantite);
+        $quantite = $this->validerQuantite($ligne, $quantite);
         $this->transaction->executer(function () use ($acteur, $id, $version, $ligne, $produit, $quantite): void {
             $this->modifiable($acteur, $id, $version);
             $this->enregistrerLigne($acteur, $id, $ligne, $produit, $quantite);
         });
     }
 
-    private function validerQuantite(?int $ligne, int $quantite): void
+    private function validerIdentifiantClient(?int $client): int
     {
-        if ($quantite < 0 || $quantite > 1000000 || ($ligne === null && $quantite === 0)) {
+        if ($client === null || $client < 1) {
+            throw new DomainException('Choisissez un client actif.', 422);
+        }
+        return $client;
+    }
+
+    /**
+     * @param list<array{id_produit:int,quantite:?int}> $lignes
+     * @return list<array{id_produit:int,quantite:int}>
+     */
+    private function validerLignes(array $lignes): array
+    {
+        return array_map(fn (array $ligne): array => [
+            'id_produit' => $ligne['id_produit'],
+            'quantite' => $this->validerQuantite(null, $ligne['quantite']),
+        ], $lignes);
+    }
+
+    private function validerQuantite(?int $ligne, ?int $quantite): int
+    {
+        if ($quantite === null || $quantite < 0 || $quantite > 1000000 || ($ligne === null && $quantite === 0)) {
             throw new DomainException('La quantité doit être un entier entre 1 et 1 000 000.', 422);
         }
+        return $quantite;
     }
 
     private function enregistrerLigne(int $acteur, int $id, ?int $ligne, int $produit, int $quantite): void

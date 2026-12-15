@@ -77,7 +77,7 @@ final class CommandeControllerV1
     }
 
     /**
-     * @return array{id_client:int,version:?int,lignes:list<array{id_produit:int,quantite:int}>|null}
+     * @return array{id_client:?int,version:?int,lignes:list<array{id_produit:int,quantite:?int}>|null}
      */
     private function donnees(bool $edition): array
     {
@@ -97,7 +97,7 @@ final class CommandeControllerV1
         if (array_diff(array_keys(get_object_vars($objet)), $autorises) !== []) {
             throw new DomainException('Champs de commande invalides.', 400);
         }
-        $client = $this->entierPositif($objet->id_client ?? null);
+        $client = is_int($objet->id_client ?? null) ? $objet->id_client : null;
         $version = $edition ? $this->entierPositif($objet->version ?? null) : null;
         $lignes = null;
         if (property_exists($objet, 'lignes')) {
@@ -112,7 +112,7 @@ final class CommandeControllerV1
                 }
                 $lignes[] = [
                     'id_produit' => $this->entierPositif($ligne->id_produit ?? null),
-                    'quantite' => $this->entierPositif($ligne->quantite ?? null),
+                    'quantite' => is_int($ligne->quantite ?? null) ? $ligne->quantite : null,
                 ];
             }
         }

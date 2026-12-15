@@ -61,7 +61,7 @@ final class CommandeController
                 $fiche['id_client'] = $this->post('id_client');
                 $fiche['version'] = $this->entier($this->post('version'));
                 try {
-                    $client = $this->entier($this->post('id_client'));
+                    $client = filter_var($this->post('id_client'), FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE);
                     if ($id === null) {
                         $sauve = $this->commandes->creer($acteur, $client, $jeton);
                     } else {
@@ -92,15 +92,12 @@ final class CommandeController
     {
         $this->executer(function (array $f) use ($id): void {
             $this->verifierCsrf();
-            $quantite = filter_var($this->post('quantite'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 1000000]]);
-            if ($quantite === false) {
-                throw new DomainException('La quantité doit être un entier entre 1 et 1 000 000.', 422);
-            }
+            $quantite = filter_var($this->post('quantite'), FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE);
             $ligne = $this->post('id_ligne_commande');
             if ($ligne !== '' && $this->entier($ligne) === 0) {
                 throw new DomainException('Ligne introuvable.', 404);
             }
-            if ($quantite === 0 && $this->post('confirmer') !== '1') {
+            if ($ligne !== '' && $quantite === 0 && $this->post('confirmer') !== '1') {
                 throw new DomainException('Confirmez cette action.', 422);
             }
             $this->commandes->ligne($this->acteur(), $this->identifiant($id), $this->entier($this->post('version')), $ligne === '' ? null : $this->entier($ligne), $this->entier($this->post('id_produit')), $quantite);
